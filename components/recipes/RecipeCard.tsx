@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,6 +32,7 @@ interface RecipeCardProps {
 }
 
 export function RecipeCard({ recipe, viewMode = 'grid', draggable = false, onDelete }: RecipeCardProps) {
+  const router = useRouter();
   const [isDeleting, setIsDeleting] = useState(false);
   const { toast } = useToast();
 
@@ -124,7 +126,10 @@ export function RecipeCard({ recipe, viewMode = 'grid', draggable = false, onDel
 
   if (viewMode === 'list') {
     return (
-      <Card className="group animate-fade-in hover:border-primary/30">
+      <Card 
+        className="group animate-fade-in hover:border-primary/30 cursor-pointer transition-colors hover:bg-muted/30"
+        onClick={() => router.push(`/recipes/${recipe.id}`)}
+      >
         <CardContent className="p-4">
           <div className="flex items-center gap-4">
             {draggable && (
@@ -136,9 +141,9 @@ export function RecipeCard({ recipe, viewMode = 'grid', draggable = false, onDel
               </div>
             )}
             <div className="flex-1 min-w-0">
-              <Link href={`/recipes/${recipe.id}`} className="hover:underline">
+              <div className="hover:underline">
                 <h3 className="font-semibold text-foreground truncate">{recipe.title}</h3>
-              </Link>
+              </div>
               {recipe.description && (
                 <p className="text-sm text-muted-foreground line-clamp-1 mt-0.5">{recipe.description}</p>
               )}
@@ -187,7 +192,10 @@ export function RecipeCard({ recipe, viewMode = 'grid', draggable = false, onDel
   }
 
   return (
-    <Card className="group animate-fade-in overflow-hidden hover:border-primary/30 flex flex-col">
+    <Card 
+      className="group animate-fade-in overflow-hidden hover:border-primary/30 flex flex-col cursor-pointer transition-colors hover:bg-muted/30"
+      onClick={() => router.push(`/recipes/${recipe.id}`)}
+    >
       {recipe.imageUrl ? (
         <div className="relative h-48 overflow-hidden">
           <img
@@ -217,9 +225,9 @@ export function RecipeCard({ recipe, viewMode = 'grid', draggable = false, onDel
         </div>
       )}
       <CardContent className="p-4 flex-1 flex flex-col">
-        <Link href={`/recipes/${recipe.id}`} className="hover:underline">
+        <div className="hover:underline">
           <h3 className="font-semibold text-foreground line-clamp-2">{recipe.title}</h3>
-        </Link>
+        </div>
         {recipe.description && (
           <p className="text-sm text-muted-foreground line-clamp-2 mt-1.5">{recipe.description}</p>
         )}

@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Plus, X, Loader2, Save } from 'lucide-react';
+import { ArrowLeft, Plus, X, Loader2, Save, GripVertical, Check } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/components/ui/toast';
 import { MarkdownEditor } from '@/components/ui/markdown-editor';
@@ -40,6 +40,15 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
   const [ingredients, setIngredients] = useState<{ rawText: string, group: string }>([{ rawText: '', group: '' }]);
   const [tagInput, setTagInput] = useState('');
   const [tags, setTags] = useState<string[]>([]);
+  const [groupInput, setGroupInput] = useState('');
+  const [groups, setGroups] = useState<string[]>([]);
+  const [contextMenu, setContextMenu] = useState<{ x: number, y: number, index: number } | null>(null);
+
+  useEffect(() => {
+    const handleClick = () => setContextMenu(null);
+    document.addEventListener('click', handleClick);
+    return () => document.removeEventListener('click', handleClick);
+  }, []);
 
   useEffect(() => {
     const fetchRecipe = async () => {
@@ -61,6 +70,8 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
             ? data.ingredients.map((i) => ({ rawText: i.rawText, group: i.group || '' }))
             : [{ rawText: '', group: '' }]
         );
+        const uniqueGroups = Array.from(new Set(data.ingredients.map(i => i.group).filter(Boolean))) as string[];
+        setGroups(uniqueGroups);
         setTags(data.tags.map((t) => t.name));
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load recipe');
@@ -79,6 +90,16 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
   const addTag = () => {
     const t = tagInput.trim();
     if (t && !tags.includes(t)) { setTags([...tags, t]); setTagInput(''); }
+  };
+  const addGroup = () => {
+    if (groupInput.trim() && !groups.includes(groupInput.trim())) {
+      setGroups([...groups, groupInput.trim()]); setGroupInput('');
+    }
+  };
+
+  const removeGroup = (group: string) => {
+    setGroups(groups.filter((g) => g !== group));
+    setIngredients(ingredients.map((ing) => (ing.group === group ? { ...ing, group: '' } : ing)));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -192,6 +213,43 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
         </Card>
 
         <Card className="mt-4">
+          <CardHeader>
+            <CardTitle>Ingredient Groups</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex gap-2 mb-2">
+              <Input value={groupInput} onChange={e => setGroupInput(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addGroup())} placeholder="New group name..." />
+              <Button type="button" variant="outline" onClick={addGroup}>Add Group</Button>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {groups.map(group => (
+                <div
+                  key={group}
+                  className="px-4 py-3 rounded-lg border-2 border-dashed border-muted-foreground/30 hover:border-primary/50 transition-colors bg-muted/20 flex items-center justify-between min-w-[150px]"
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const indexStr = e.dataTransfer.getData('text/plain');
+                    if (indexStr !== '') {
+                      updateIngredient(parseInt(indexStr, 10), 'group', group);
+                    }
+                  }}
+                >
+                  <span className="font-medium text-sm">{group}</span>
+                  <Button type="button" variant="ghost" size="icon" className="h-6 w-6 ml-2" onClick={() => removeGroup(group)}>
+                    <X className="h-3 w-3" />
+                  </Button>
+                </div>
+              ))}
+              {groups.length === 0 && (
+                <p className="text-sm text-muted-foreground italic w-full py-2">No groups created. Add one above to drop ingredients into.</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="mt-4">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>Ingredients</CardTitle>
             <Button type="button" variant="outline" size="sm" onClick={addIngredient}>
@@ -200,12 +258,26 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
           </CardHeader>
           <CardContent className="space-y-3">
             {ingredients.map((ing, i) => (
-              <div key={i} className="flex gap-2 items-start">
-                <div className="grid grid-cols-[1fr,100px] sm:grid-cols-[1fr,150px] gap-2 flex-1">
+              <div 
+                key={i} 
+                className="flex gap-2 items-center p-2 border rounded-lg bg-background hover:border-primary/30 transition-colors"
+                draggable
+                onDragStart={(e) => e.dataTransfer.setData('text/plain', i.toString())}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setContextMenu({ x: e.pageX, y: e.pageY, index: i });
+                }}
+              >
+                <GripVertical className="h-4 w-4 text-muted-foreground cursor-grab active:cursor-grabbing" />
+                <div className="flex-1 flex flex-col sm:flex-row gap-2 items-start sm:items-center">
                   <Input value={ing.rawText} onChange={(e) => updateIngredient(i, 'rawText', e.target.value)}
-                    placeholder="e.g. 2½ cups flour" />
-                  <Input value={ing.group} onChange={(e) => updateIngredient(i, 'group', e.target.value)}
-                    placeholder="Group (e.g. Sauce)" className="text-xs" />
+                    placeholder="e.g. 2½ cups flour" className="border-none shadow-none focus-visible:ring-0 px-0" />
+                  {ing.group && (
+                    <Badge variant="secondary" className="shrink-0 flex items-center gap-1">
+                      {ing.group}
+                      <X className="h-3 w-3 cursor-pointer hover:text-destructive" onClick={() => updateIngredient(i, 'group', '')} />
+                    </Badge>
+                  )}
                 </div>
                 {ingredients.length > 1 && (
                   <Button type="button" variant="ghost" size="icon" className="shrink-0"
@@ -270,6 +342,34 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
           </Button>
         </div>
       </form>
+
+      {contextMenu && (
+        <div 
+          className="absolute z-50 bg-popover text-popover-foreground rounded-md border shadow-md min-w-[150px] p-1"
+          style={{ top: contextMenu.y, left: contextMenu.x }}
+        >
+          <div className="px-2 py-1.5 text-sm font-semibold text-muted-foreground">Assign to Group</div>
+          {groups.length === 0 ? (
+            <div className="px-2 py-1.5 text-sm italic text-muted-foreground">No groups created</div>
+          ) : (
+            groups.map(group => (
+              <button
+                key={group}
+                type="button"
+                className="w-full text-left px-2 py-1.5 text-sm hover:bg-muted rounded-sm flex items-center justify-between"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  updateIngredient(contextMenu.index, 'group', group);
+                  setContextMenu(null);
+                }}
+              >
+                {group}
+                {ingredients[contextMenu.index]?.group === group && <Check className="h-3 w-3" />}
+              </button>
+            ))
+          )}
+        </div>
+      )}
     </div>
   );
 }
