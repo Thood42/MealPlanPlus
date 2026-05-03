@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { Sidebar } from '@/components/Sidebar';
 import { ToastProvider } from '@/components/ui/toast';
+import { LayoutWrapper } from '@/components/LayoutWrapper';
 
 export const metadata: Metadata = {
   title: 'MealPlan+ — Your Recipe Hub & Meal Planner',
@@ -15,9 +16,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ToastProvider>
           <Sidebar />
           <main className="ml-64 min-h-screen">
-            <div className="max-w-7xl mx-auto px-6 py-8">
+            <LayoutWrapper>
               {children}
-            </div>
+            </LayoutWrapper>
           </main>
         </ToastProvider>
       </body>

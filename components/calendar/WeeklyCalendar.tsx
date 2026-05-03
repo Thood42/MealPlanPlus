@@ -87,12 +87,15 @@ export function WeeklyCalendar({ sidePanel }: WeeklyCalendarProps) {
                   <div>{format(day, 'EEE')}</div>
                   <div className="text-lg font-bold">{format(day, 'd')}</div>
                 </div>
-                {MEAL_TYPES.map((mealType) => (
-                  <DroppableSlot key={`${format(day, 'yyyy-MM-dd')}::${mealType}`}
-                    id={`${format(day, 'yyyy-MM-dd')}::${mealType}`} mealType={mealType}
-                    slots={mealSlots.filter(s => s.date.startsWith(format(day, 'yyyy-MM-dd')) && s.mealType === mealType)}
-                    onRemove={handleRemoveSlot} />
-                ))}
+                {MEAL_TYPES.map((mealType) => {
+                  const isToday = format(day, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd');
+                  return (
+                    <DroppableSlot key={`${format(day, 'yyyy-MM-dd')}::${mealType}`}
+                      id={`${format(day, 'yyyy-MM-dd')}::${mealType}`} mealType={mealType}
+                      slots={mealSlots.filter(s => s.date.startsWith(format(day, 'yyyy-MM-dd')) && s.mealType === mealType)}
+                      onRemove={handleRemoveSlot} isToday={isToday} />
+                  );
+                })}
               </div>
             ))}
           </div>
@@ -102,24 +105,31 @@ export function WeeklyCalendar({ sidePanel }: WeeklyCalendarProps) {
   );
 }
 
-function DroppableSlot({ id, mealType, slots, onRemove }: {
-  id: string; mealType: string; slots: MealSlot[]; onRemove: (id: string) => void;
+function DroppableSlot({ id, mealType, slots, onRemove, isToday }: {
+  id: string; mealType: string; slots: MealSlot[]; onRemove: (id: string) => void; isToday?: boolean;
 }) {
   const { isOver, setNodeRef } = useDroppable({ id });
   return (
     <div ref={setNodeRef} className={cn(
-      'min-h-[60px] rounded-lg border border-dashed border-border/50 p-1 mb-1 transition-all duration-200',
-      isOver && 'border-primary bg-primary/5 scale-[1.02]',
-      MEAL_TYPE_COLORS[mealType]?.split(' ')[0]
+      'min-h-[100px] rounded-lg border p-1 mb-1 transition-all duration-200',
+      isToday ? 'border-transparent bg-foreground/15 shadow-sm' : 'border-dashed border-border/50',
+      isOver && 'border-primary bg-primary/10 scale-[1.02]',
+      !isToday && MEAL_TYPE_COLORS[mealType]?.split(' ')[0]
     )}>
-      <div className="text-[10px] font-medium text-muted-foreground mb-0.5 px-1">
+      <div className={cn(
+        "text-[10px] mb-0.5 px-1 transition-all",
+        isToday ? "font-bold text-white tracking-wide" : "font-medium text-muted-foreground"
+      )}>
         {MEAL_TYPE_LABELS[mealType]}
       </div>
       {slots.map((slot) => (
         <Dialog key={slot.id}>
           <div className="group relative mb-0.5">
             <DialogTrigger asChild>
-              <button className="w-full text-left bg-card/90 backdrop-blur-sm rounded-md p-1.5 text-xs border border-border/30 hover:border-primary/50 hover:bg-card transition-colors">
+              <button 
+                title={slot.recipe.title}
+                className="w-full text-left bg-card/90 backdrop-blur-sm rounded-md p-1.5 text-xs border border-border/30 hover:border-primary/50 hover:bg-card transition-colors"
+              >
                 <span className="line-clamp-1">{slot.recipe.title}</span>
               </button>
             </DialogTrigger>

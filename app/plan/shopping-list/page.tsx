@@ -153,9 +153,15 @@ export default function ShoppingListPage() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 pb-20">
-      <div className="flex items-center gap-3">
-        <Link href="/plan"><Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button></Link>
-        <div className="flex-1">
+      <div className="flex flex-col gap-1 mb-2">
+        <div className="flex items-center gap-3">
+          <Link href="/">
+            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground -ml-2">
+              <ArrowLeft className="h-4 w-4 mr-2" /> Back to Dashboard
+            </Button>
+          </Link>
+        </div>
+        <div>
           <h1 className="text-3xl font-bold text-foreground tracking-tight">Shopping List</h1>
           <p className="text-muted-foreground mt-1">Aggregated ingredients for your meal plan</p>
         </div>

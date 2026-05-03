@@ -6,7 +6,7 @@ import { RecipeSearch } from '@/components/recipes/RecipeSearch';
 import { QuickAddBar } from '@/components/recipes/QuickAddBar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Plus, ChefHat } from 'lucide-react';
+import { Plus, ChefHat, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 
 export default function RecipesPage() {
@@ -51,6 +51,13 @@ export default function RecipesPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center gap-3 mb-[-10px]">
+        <Link href="/">
+          <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground -ml-2">
+            <ArrowLeft className="h-4 w-4 mr-2" /> Back to Dashboard
+          </Button>
+        </Link>
+      </div>
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-foreground tracking-tight">Recipes</h1>

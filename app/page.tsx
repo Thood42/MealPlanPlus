@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { QuickAddBar } from '@/components/recipes/QuickAddBar';
-import { BookOpen, CalendarDays, ShoppingCart, TrendingUp, ChefHat, Plus } from 'lucide-react';
+import { BookOpen, CalendarDays, ShoppingCart, TrendingUp, ChefHat, Plus, Settings, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { format, startOfWeek, addDays } from 'date-fns';
 
@@ -39,10 +39,11 @@ export default function DashboardPage() {
 
   useEffect(() => { fetchData(); }, []);
 
-  const statCards = [
-    { label: 'Total Recipes', value: stats.totalRecipes, icon: BookOpen, color: 'from-emerald-500 to-teal-600', shadow: 'shadow-emerald-500/25' },
-    { label: 'This Week\'s Meals', value: stats.thisWeekMeals, icon: CalendarDays, color: 'from-violet-500 to-purple-600', shadow: 'shadow-violet-500/25' },
-    { label: 'Ingredients Saved', value: stats.totalIngredients, icon: ShoppingCart, color: 'from-amber-500 to-orange-600', shadow: 'shadow-amber-500/25' },
+  const navCards = [
+    { label: 'Recipes', desc: `${stats.totalRecipes} saved recipes`, icon: BookOpen, href: '/recipes', color: 'from-emerald-500 to-teal-600', shadow: 'shadow-emerald-500/25' },
+    { label: 'Meal Plan', desc: `${stats.thisWeekMeals} meals this week`, icon: CalendarDays, href: '/plan', color: 'from-violet-500 to-purple-600', shadow: 'shadow-violet-500/25' },
+    { label: 'Shopping List', desc: `${stats.totalIngredients} ingredients to buy`, icon: ShoppingCart, href: '/plan/shopping-list', color: 'from-amber-500 to-orange-600', shadow: 'shadow-amber-500/25' },
+    { label: 'Settings', desc: 'App preferences', icon: Settings, href: '/settings', color: 'from-blue-500 to-indigo-600', shadow: 'shadow-blue-500/25' },
   ];
 
   return (
@@ -52,48 +53,62 @@ export default function DashboardPage() {
         <p className="text-muted-foreground mt-1">Welcome back! Here&apos;s your kitchen overview.</p>
       </div>
       <QuickAddBar onRecipeAdded={fetchData} />
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {statCards.map((stat) => (
-          <Card key={stat.label} className="overflow-hidden">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">{stat.label}</p>
-                  <p className="text-3xl font-bold text-foreground mt-1">{stat.value}</p>
-                </div>
-                <div className={`h-12 w-12 rounded-xl bg-gradient-to-br ${stat.color} flex items-center justify-center shadow-lg ${stat.shadow}`}>
-                  <stat.icon className="h-6 w-6 text-white" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+      
+      <div>
+        <h2 className="text-xl font-bold text-foreground mb-4 flex items-center gap-2">
+          <TrendingUp className="h-5 w-5 text-primary" /> Quick Navigation
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {navCards.map((card) => (
+            <Link key={card.label} href={card.href} className="block group">
+              <Card className="h-full overflow-hidden border-border/50 hover:border-primary/40 transition-all duration-300 hover:shadow-lg hover:-translate-y-1 bg-gradient-to-br from-card to-card/50">
+                <CardContent className="p-6">
+                  <div className="flex flex-col gap-4">
+                    <div className="flex items-start justify-between">
+                      <div className={`h-12 w-12 rounded-xl bg-gradient-to-br ${card.color} flex items-center justify-center shadow-md ${card.shadow} group-hover:scale-110 transition-transform duration-300`}>
+                        <card.icon className="h-6 w-6 text-white" />
+                      </div>
+                      <ArrowRight className="h-5 w-5 text-muted-foreground/30 group-hover:text-primary transition-colors group-hover:translate-x-1 duration-300" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-lg text-foreground group-hover:text-primary transition-colors">{card.label}</h3>
+                      <p className="text-sm text-muted-foreground mt-1">{card.desc}</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
+          ))}
+        </div>
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="flex items-center gap-2"><ChefHat className="h-5 w-5 text-primary" />Recent Recipes</CardTitle>
             <Link href="/recipes"><Button variant="ghost" size="sm">View All</Button></Link>
           </CardHeader>
           <CardContent>
             {recentRecipes.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
+              <div className="text-center py-8 text-muted-foreground bg-muted/20 rounded-xl border border-dashed">
                 <ChefHat className="h-10 w-10 mx-auto mb-2 opacity-30" />
                 <p>No recipes yet. Paste a URL above to get started!</p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {recentRecipes.map((recipe) => (
                   <Link key={recipe.id} href={`/recipes/${recipe.id}`}
-                    className="flex items-center gap-3 p-3 rounded-lg hover:bg-accent/50 transition-colors">
+                    className="flex items-center gap-3 p-3 rounded-xl border border-border/50 hover:border-primary/30 hover:bg-accent/30 transition-all group">
                     {recipe.imageUrl ? (
-                      <img src={recipe.imageUrl} alt={recipe.title} className="h-12 w-12 rounded-lg object-cover" />
+                      <div className="relative h-14 w-14 rounded-lg overflow-hidden shrink-0">
+                        <img src={recipe.imageUrl} alt={recipe.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                      </div>
                     ) : (
-                      <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">🍽️</div>
+                      <div className="h-14 w-14 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">🍽️</div>
                     )}
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm truncate">{recipe.title}</p>
-                      <p className="text-xs text-muted-foreground">{format(new Date(recipe.createdAt), 'MMM d, yyyy')}</p>
+                      <p className="font-medium text-sm truncate group-hover:text-primary transition-colors">{recipe.title}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{format(new Date(recipe.createdAt), 'MMM d, yyyy')}</p>
                     </div>
                   </Link>
                 ))}
@@ -101,20 +116,19 @@ export default function DashboardPage() {
             )}
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-gradient-to-br from-card to-muted/20">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><TrendingUp className="h-5 w-5 text-primary" />Quick Actions</CardTitle>
+            <CardTitle className="flex items-center gap-2">Get Started</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <Link href="/recipes/new" className="block">
-              <Button variant="outline" className="w-full justify-start gap-3 h-12"><Plus className="h-4 w-4" /> Add Recipe Manually</Button>
+              <Button className="w-full justify-start gap-3 h-12 shadow-sm" variant="default">
+                <Plus className="h-4 w-4" /> Add Recipe Manually
+              </Button>
             </Link>
-            <Link href="/plan" className="block">
-              <Button variant="outline" className="w-full justify-start gap-3 h-12"><CalendarDays className="h-4 w-4" /> Plan This Week&apos;s Meals</Button>
-            </Link>
-            <Link href="/plan/shopping-list" className="block">
-              <Button variant="outline" className="w-full justify-start gap-3 h-12"><ShoppingCart className="h-4 w-4" /> Generate Shopping List</Button>
-            </Link>
+            <div className="pt-4 border-t mt-4 space-y-3">
+              <p className="text-sm text-muted-foreground px-1">Tip: You can quickly add recipes by pasting a URL from your favorite cooking blog in the search bar above.</p>
+            </div>
           </CardContent>
         </Card>
       </div>

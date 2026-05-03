@@ -44,8 +44,6 @@ model MealSlot {
   mealType MealType
   recipeId String
   recipe   Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
-
-  @@unique([date, mealType])
 }
 
 model Tag {

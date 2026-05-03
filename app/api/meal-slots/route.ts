@@ -42,11 +42,8 @@ export async function POST(request: NextRequest) {
     if (!date || !mealType || !recipeId) {
       return NextResponse.json({ error: 'date, mealType, and recipeId are required' }, { status: 400 });
     }
-    // Upsert — replace if slot already exists for this date+mealType
-    const slot = await prisma.mealSlot.upsert({
-      where: { date_mealType: { date: new Date(`${date}T12:00:00.000Z`), mealType } },
-      update: { recipeId },
-      create: { date: new Date(`${date}T12:00:00.000Z`), mealType, recipeId },
+    const slot = await prisma.mealSlot.create({
+      data: { date: new Date(`${date}T12:00:00.000Z`), mealType, recipeId },
       include: {
         recipe: {
           include: {
