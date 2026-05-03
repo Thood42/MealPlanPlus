@@ -26,7 +26,7 @@ interface Recipe {
   ingredients: {
     id: string; rawText: string; name: string;
     quantityTotal: number | null; quantityPortion: number | null;
-    unit: string | null; notes: string | null;
+    unit: string | null; notes: string | null; group: string | null;
   }[];
 }
 
@@ -69,7 +69,7 @@ export default function RecipeDetailPage({ params }: { params: { id: string } })
           servingsRaw: recipe.servingsRaw,
           servingsCount: recipe.servingsCount,
           notes: recipe.notes,
-          ingredients: recipe.ingredients.map((i) => i.rawText),
+          ingredients: recipe.ingredients.map((i) => ({ rawText: i.rawText, group: i.group })),
           tags: recipe.tags.map((t) => t.name),
         }),
       });
@@ -160,25 +160,41 @@ export default function RecipeDetailPage({ params }: { params: { id: string } })
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-0">
-            {recipe.ingredients.map((ing, i) => (
-              <div key={ing.id}
-                className={`flex items-start gap-3 py-2.5 ${i !== recipe.ingredients.length - 1 ? 'border-b border-border/30' : ''}`}>
-                <div className="h-2 w-2 rounded-full bg-primary/40 mt-2 shrink-0" />
-                <div className="flex-1">
-                  <span className="text-foreground">
-                    {ing.quantityTotal !== null && (
-                      <span className="font-semibold">{quantityToFraction(ing.quantityTotal)} </span>
-                    )}
-                    {ing.unit && <span>{ing.unit} </span>}
-                    {ing.name}
-                    {ing.notes && <span className="text-muted-foreground"> ({ing.notes})</span>}
-                  </span>
-                  {ing.quantityPortion !== null && recipe.servingsCount && (
-                    <span className="text-xs text-muted-foreground ml-2">
-                      (per serving: {quantityToFraction(ing.quantityPortion)} {ing.unit || ''})
-                    </span>
-                  )}
+          <div className="space-y-6">
+            {Object.entries(
+              recipe.ingredients.reduce((acc, ing) => {
+                const g = ing.group || '';
+                if (!acc[g]) acc[g] = [];
+                acc[g].push(ing);
+                return acc;
+              }, {} as Record<string, typeof recipe.ingredients>)
+            ).map(([groupName, groupIngredients]) => (
+              <div key={groupName}>
+                {groupName && (
+                  <h3 className="font-medium text-foreground border-b border-border/40 pb-1 mb-2">{groupName}</h3>
+                )}
+                <div className="space-y-0">
+                  {groupIngredients.map((ing, i) => (
+                    <div key={ing.id}
+                      className={`flex items-start gap-3 py-2.5 ${i !== groupIngredients.length - 1 ? 'border-b border-border/30' : ''}`}>
+                      <div className="h-2 w-2 rounded-full bg-primary/40 mt-2 shrink-0" />
+                      <div className="flex-1">
+                        <span className="text-foreground">
+                          {ing.quantityTotal !== null && (
+                            <span className="font-semibold">{quantityToFraction(ing.quantityTotal)} </span>
+                          )}
+                          {ing.unit && <span>{ing.unit} </span>}
+                          {ing.name}
+                          {ing.notes && <span className="text-muted-foreground"> ({ing.notes})</span>}
+                        </span>
+                        {ing.quantityPortion !== null && recipe.servingsCount && (
+                          <span className="text-xs text-muted-foreground ml-2">
+                            (per serving: {quantityToFraction(ing.quantityPortion)} {ing.unit || ''})
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             ))}

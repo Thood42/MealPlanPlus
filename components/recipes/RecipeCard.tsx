@@ -8,6 +8,7 @@ import { Trash2, ExternalLink, GripVertical, Users, Pencil, Eye, BookOpen } from
 import Link from 'next/link';
 import { useToast } from '@/components/ui/toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { quantityToFraction } from '@/lib/ingredient-parser';
 
 interface RecipeCardProps {
   recipe: {
@@ -19,7 +20,7 @@ interface RecipeCardProps {
     servingsRaw: string | null;
     servingsCount: number | null;
     tags: { id: string; name: string }[];
-    ingredients: { id: string; name: string }[];
+    ingredients: { id: string; name: string; quantityTotal: number | null; unit: string | null; group: string | null; }[];
     notes: string | null;
     createdAt: string;
   };
@@ -74,11 +75,29 @@ export function RecipeCard({ recipe, viewMode = 'grid', draggable = false, onDel
               <div>
                 <h4 className="font-semibold mb-2 text-foreground">Ingredients</h4>
                 {recipe.ingredients.length > 0 ? (
-                  <ul className="text-sm space-y-1.5 text-muted-foreground">
-                    {recipe.ingredients.map(ing => (
-                      <li key={ing.id}>• {ing.name}</li>
+                  <div className="space-y-4">
+                    {Object.entries(
+                      recipe.ingredients.reduce((acc, ing) => {
+                        const g = ing.group || '';
+                        if (!acc[g]) acc[g] = [];
+                        acc[g].push(ing);
+                        return acc;
+                      }, {} as Record<string, typeof recipe.ingredients>)
+                    ).map(([groupName, groupIngredients]) => (
+                      <div key={groupName}>
+                        {groupName && (
+                          <h5 className="font-medium text-xs text-foreground/80 mb-1">{groupName}</h5>
+                        )}
+                        <ul className="text-sm space-y-1.5 text-muted-foreground">
+                          {groupIngredients.map(ing => (
+                            <li key={ing.id}>
+                              • {ing.quantityTotal !== null ? `${quantityToFraction(ing.quantityTotal)} ` : ''}{ing.unit ? `${ing.unit} ` : ''}{ing.name}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     ))}
-                  </ul>
+                  </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">No ingredients.</p>
                 )}

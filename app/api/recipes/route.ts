@@ -45,9 +45,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Parse ingredients
-    const parsedIngredients = (rawIngredients || []).map((raw: string) =>
-      parseIngredientString(raw, servingsCount || null)
-    );
+    const parsedIngredients = (rawIngredients || []).map((raw: any) => {
+      const text = typeof raw === 'string' ? raw : raw.rawText;
+      const group = typeof raw === 'string' ? null : (raw.group || null);
+      const parsed = parseIngredientString(text, servingsCount || null);
+      return { ...parsed, group };
+    });
 
     // Create recipe with ingredients and tags
     const recipe = await prisma.recipe.create({
@@ -60,13 +63,14 @@ export async function POST(request: NextRequest) {
         servingsCount: servingsCount ? parseInt(servingsCount, 10) || null : null,
         notes: notes || null,
         ingredients: {
-          create: parsedIngredients.map((ing: { rawText: string; name: string; quantityTotal: number | null; quantityPortion: number | null; unit: string | null; notes: string | null }) => ({
+          create: parsedIngredients.map((ing: any) => ({
             rawText: ing.rawText,
             name: ing.name,
             quantityTotal: ing.quantityTotal,
             quantityPortion: ing.quantityPortion,
             unit: ing.unit,
             notes: ing.notes,
+            group: ing.group,
           })),
         },
         tags: tagNames && tagNames.length > 0 ? {

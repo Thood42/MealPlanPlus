@@ -19,7 +19,7 @@ interface RecipeData {
   servingsRaw: string | null;
   servingsCount: number | null;
   notes: string | null;
-  ingredients: { id: string; rawText: string; name: string }[];
+  ingredients: { id: string; rawText: string; name: string; group: string | null }[];
   tags: { id: string; name: string }[];
 }
 
@@ -33,7 +33,7 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
     title: '', sourceUrl: '', description: '', imageUrl: '',
     servingsRaw: '', servingsCount: '', notes: '',
   });
-  const [ingredients, setIngredients] = useState<string[]>(['']);
+  const [ingredients, setIngredients] = useState<{ rawText: string, group: string }>([{ rawText: '', group: '' }]);
   const [tagInput, setTagInput] = useState('');
   const [tags, setTags] = useState<string[]>([]);
 
@@ -54,8 +54,8 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
         });
         setIngredients(
           data.ingredients.length > 0
-            ? data.ingredients.map((i) => i.rawText)
-            : ['']
+            ? data.ingredients.map((i) => ({ rawText: i.rawText, group: i.group || '' }))
+            : [{ rawText: '', group: '' }]
         );
         setTags(data.tags.map((t) => t.name));
       } catch (err) {
@@ -67,10 +67,10 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
     fetchRecipe();
   }, [params.id]);
 
-  const addIngredient = () => setIngredients([...ingredients, '']);
+  const addIngredient = () => setIngredients([...ingredients, { rawText: '', group: '' }]);
   const removeIngredient = (i: number) => setIngredients(ingredients.filter((_, idx) => idx !== i));
-  const updateIngredient = (i: number, val: string) => {
-    const updated = [...ingredients]; updated[i] = val; setIngredients(updated);
+  const updateIngredient = (i: number, field: 'rawText' | 'group', val: string) => {
+    const updated = [...ingredients]; updated[i][field] = val; setIngredients(updated);
   };
   const addTag = () => {
     const t = tagInput.trim();
@@ -89,7 +89,7 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
         body: JSON.stringify({
           ...form,
           servingsCount: form.servingsCount ? parseInt(form.servingsCount) : null,
-          ingredients: ingredients.filter((i) => i.trim()),
+          ingredients: ingredients.filter((i) => i.rawText.trim()),
           tags,
         }),
       });
@@ -194,13 +194,17 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
               <Plus className="h-3 w-3 mr-1" />Add
             </Button>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="space-y-3">
             {ingredients.map((ing, i) => (
-              <div key={i} className="flex gap-2">
-                <Input value={ing} onChange={(e) => updateIngredient(i, e.target.value)}
-                  placeholder="e.g. 2½ cups flour" />
+              <div key={i} className="flex gap-2 items-start">
+                <div className="grid grid-cols-[1fr,100px] sm:grid-cols-[1fr,150px] gap-2 flex-1">
+                  <Input value={ing.rawText} onChange={(e) => updateIngredient(i, 'rawText', e.target.value)}
+                    placeholder="e.g. 2½ cups flour" />
+                  <Input value={ing.group} onChange={(e) => updateIngredient(i, 'group', e.target.value)}
+                    placeholder="Group (e.g. Sauce)" className="text-xs" />
+                </div>
                 {ingredients.length > 1 && (
-                  <Button type="button" variant="ghost" size="icon"
+                  <Button type="button" variant="ghost" size="icon" className="shrink-0"
                     onClick={() => removeIngredient(i)}><X className="h-4 w-4" /></Button>
                 )}
               </div>

@@ -9,6 +9,7 @@ import { ChevronLeft, ChevronRight, CalendarDays, X, ExternalLink } from 'lucide
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import Link from 'next/link';
 import { cn, MEAL_TYPE_LABELS, MEAL_TYPE_COLORS, formatDateShort } from '@/lib/utils';
+import { quantityToFraction } from '@/lib/ingredient-parser';
 
 const MEAL_TYPES = ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'] as const;
 
@@ -145,7 +146,7 @@ function DroppableSlot({ id, mealType, slots, onRemove }: {
                   <ul className="text-sm text-muted-foreground space-y-1 max-h-48 overflow-y-auto">
                     {slot.recipe.ingredients.map(ing => (
                       <li key={ing.id}>
-                        • {ing.quantityPortion ? `${ing.quantityPortion} ` : ''}{ing.unit ? `${ing.unit} ` : ''}{ing.name}
+                        • {ing.quantityTotal !== null ? `${quantityToFraction(ing.quantityTotal)} ` : ''}{ing.unit ? `${ing.unit} ` : ''}{ing.name}
                       </li>
                     ))}
                   </ul>

@@ -53,8 +53,13 @@ export async function PUT(
     let ingredientData;
     if (rawIngredients && Array.isArray(rawIngredients)) {
       const parsedIngredients = rawIngredients
-        .filter((raw: string) => raw.trim())
-        .map((raw: string) => parseIngredientString(raw, parsedServings));
+        .filter((raw: any) => (typeof raw === 'string' ? raw.trim() : raw.rawText.trim()))
+        .map((raw: any) => {
+          const text = typeof raw === 'string' ? raw : raw.rawText;
+          const group = typeof raw === 'string' ? null : (raw.group || null);
+          const parsed = parseIngredientString(text, parsedServings);
+          return { ...parsed, group };
+        });
 
       ingredientData = {
         deleteMany: {},
@@ -65,6 +70,7 @@ export async function PUT(
           quantityPortion: ing.quantityPortion,
           unit: ing.unit,
           notes: ing.notes,
+          group: ing.group,
         })),
       };
     }

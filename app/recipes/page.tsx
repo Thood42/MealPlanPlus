@@ -13,7 +13,7 @@ export default function RecipesPage() {
   const [recipes, setRecipes] = useState<Array<{
     id: string; title: string; description: string | null; imageUrl: string | null;
     sourceUrl: string | null; servingsRaw: string | null; servingsCount: number | null;
-    tags: { id: string; name: string }[]; ingredients: { id: string; name: string }[];
+    tags: { id: string; name: string }[]; ingredients: { id: string; name: string; quantityTotal: number | null; unit: string | null; group: string | null; }[];
     notes: string | null;
     createdAt: string;
   }>>([]);

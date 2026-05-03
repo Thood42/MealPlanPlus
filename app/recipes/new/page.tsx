@@ -18,14 +18,14 @@ export default function NewRecipePage() {
     title: '', sourceUrl: '', description: '', imageUrl: '',
     servingsRaw: '', servingsCount: '', notes: '',
   });
-  const [ingredients, setIngredients] = useState<string[]>(['']);
+  const [ingredients, setIngredients] = useState<{ rawText: string, group: string }>([{ rawText: '', group: '' }]);
   const [tagInput, setTagInput] = useState('');
   const [tags, setTags] = useState<string[]>([]);
 
-  const addIngredient = () => setIngredients([...ingredients, '']);
+  const addIngredient = () => setIngredients([...ingredients, { rawText: '', group: '' }]);
   const removeIngredient = (i: number) => setIngredients(ingredients.filter((_, idx) => idx !== i));
-  const updateIngredient = (i: number, val: string) => {
-    const updated = [...ingredients]; updated[i] = val; setIngredients(updated);
+  const updateIngredient = (i: number, field: 'rawText' | 'group', val: string) => {
+    const updated = [...ingredients]; updated[i][field] = val; setIngredients(updated);
   };
   const addTag = () => {
     if (tagInput.trim() && !tags.includes(tagInput.trim())) {
@@ -44,7 +44,7 @@ export default function NewRecipePage() {
         body: JSON.stringify({
           ...form,
           servingsCount: form.servingsCount ? parseInt(form.servingsCount) : null,
-          ingredients: ingredients.filter(i => i.trim()),
+          ingredients: ingredients.filter(i => i.rawText.trim()),
           tags,
         }),
       });
@@ -120,13 +120,17 @@ export default function NewRecipePage() {
             <CardTitle>Ingredients</CardTitle>
             <Button type="button" variant="outline" size="sm" onClick={addIngredient}><Plus className="h-3 w-3 mr-1" />Add</Button>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="space-y-3">
             {ingredients.map((ing, i) => (
-              <div key={i} className="flex gap-2">
-                <Input value={ing} onChange={e => updateIngredient(i, e.target.value)}
-                  placeholder={`e.g. 2½ cups flour`} />
+              <div key={i} className="flex gap-2 items-start">
+                <div className="grid grid-cols-[1fr,100px] sm:grid-cols-[1fr,150px] gap-2 flex-1">
+                  <Input value={ing.rawText} onChange={e => updateIngredient(i, 'rawText', e.target.value)}
+                    placeholder={`e.g. 2½ cups flour`} />
+                  <Input value={ing.group} onChange={e => updateIngredient(i, 'group', e.target.value)}
+                    placeholder="Group (e.g. Sauce)" className="text-xs" />
+                </div>
                 {ingredients.length > 1 && (
-                  <Button type="button" variant="ghost" size="icon" onClick={() => removeIngredient(i)}>
+                  <Button type="button" variant="ghost" size="icon" className="shrink-0" onClick={() => removeIngredient(i)}>
                     <X className="h-4 w-4" />
                   </Button>
                 )}

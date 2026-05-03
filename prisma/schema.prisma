@@ -35,6 +35,7 @@ model Ingredient {
   quantityPortion Float?  // 0.625 (per serving)
   unit            String? // "cups"
   notes           String? // "sifted"
+  group           String? // "Sauce" or "Marinade"
 }
 
 model MealSlot {
