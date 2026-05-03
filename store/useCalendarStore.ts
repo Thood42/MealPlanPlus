@@ -13,6 +13,7 @@ export interface MealSlot {
     ingredients: {
       id: string;
       name: string;
+      quantityTotal: number | null;
       quantityPortion: number | null;
       unit: string | null;
     }[];

@@ -19,6 +19,7 @@ interface RecipeGroup {
   recipeId: string;
   title: string;
   ingredients: AggregatedIngredient[];
+  count: number;
 }
 
 export default function ShoppingListPage() {
@@ -44,37 +45,39 @@ export default function ShoppingListPage() {
 
         // Aggregate ingredients
         const map = new Map<string, AggregatedIngredient>();
-        const rGroupsMap = new Map<string, { recipeId: string, title: string, ingredients: Map<string, AggregatedIngredient> }>();
+        const rGroupsMap = new Map<string, { recipeId: string, title: string, ingredients: Map<string, AggregatedIngredient>, count: number }>();
 
         for (const slot of slots) {
           if (!slot.recipe) continue;
           
           if (!rGroupsMap.has(slot.recipe.id)) {
-            rGroupsMap.set(slot.recipe.id, { recipeId: slot.recipe.id, title: slot.recipe.title, ingredients: new Map() });
+            rGroupsMap.set(slot.recipe.id, { recipeId: slot.recipe.id, title: slot.recipe.title, ingredients: new Map(), count: 0 });
           }
           const group = rGroupsMap.get(slot.recipe.id)!;
+          group.count++;
 
           for (const ing of slot.recipe.ingredients) {
             const key = `${ing.name.toLowerCase()}::${ing.unit || ''}`;
+            const qty = ing.quantityTotal;
             
             // Global aggregation
             const existing = map.get(key);
             if (existing) {
-              if (existing.quantity !== null && ing.quantityPortion !== null) {
-                existing.quantity += ing.quantityPortion;
+              if (existing.quantity !== null && qty !== null) {
+                existing.quantity += qty;
               }
             } else {
-              map.set(key, { name: ing.name, quantity: ing.quantityPortion, unit: ing.unit });
+              map.set(key, { name: ing.name, quantity: qty, unit: ing.unit });
             }
 
             // Recipe group aggregation
             const gExisting = group.ingredients.get(key);
             if (gExisting) {
-              if (gExisting.quantity !== null && ing.quantityPortion !== null) {
-                gExisting.quantity += ing.quantityPortion;
+              if (gExisting.quantity !== null && qty !== null) {
+                gExisting.quantity += qty;
               }
             } else {
-              group.ingredients.set(key, { name: ing.name, quantity: ing.quantityPortion, unit: ing.unit });
+              group.ingredients.set(key, { name: ing.name, quantity: qty, unit: ing.unit });
             }
           }
         }
@@ -82,6 +85,7 @@ export default function ShoppingListPage() {
         setRecipeGroups(Array.from(rGroupsMap.values()).map(g => ({
           recipeId: g.recipeId,
           title: g.title,
+          count: g.count,
           ingredients: Array.from(g.ingredients.values()).sort((a, b) => a.name.localeCompare(b.name))
         })));
       } finally { setIsLoading(false); }
@@ -239,7 +243,7 @@ export default function ShoppingListPage() {
                     <div key={group.recipeId} className="space-y-2">
                       <h3 className="font-semibold text-lg border-b pb-2 flex items-center gap-2">
                         <BookOpen className="w-4 h-4 text-primary" />
-                        {group.title}
+                        {group.title} {group.count > 1 && <span className="text-sm font-normal text-muted-foreground">(x{group.count})</span>}
                         <Badge variant="outline" className="ml-auto font-normal">{group.ingredients.length} items</Badge>
                       </h3>
                       <div className="space-y-0">
