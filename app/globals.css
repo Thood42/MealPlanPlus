@@ -80,9 +80,14 @@
 /* Background gradient mesh */
 .bg-mesh {
   background-image:
-    radial-gradient(at 40% 20%, hsl(160, 84%, 39%, 0.08) 0px, transparent 50%),
-    radial-gradient(at 80% 0%, hsl(189, 100%, 56%, 0.06) 0px, transparent 50%),
-    radial-gradient(at 0% 50%, hsl(355, 100%, 93%, 0.04) 0px, transparent 50%),
-    radial-gradient(at 80% 50%, hsl(340, 100%, 76%, 0.04) 0px, transparent 50%),
-    radial-gradient(at 0% 100%, hsl(160, 84%, 39%, 0.06) 0px, transparent 50%);
+    radial-gradient(at 40% 20%, hsla(160, 84%, 39%, 0.08) 0px, transparent 50%),
+    radial-gradient(at 80% 0%, hsla(189, 100%, 56%, 0.06) 0px, transparent 50%),
+    radial-gradient(at 0% 50%, hsla(355, 100%, 93%, 0.04) 0px, transparent 50%),
+    radial-gradient(at 80% 50%, hsla(340, 100%, 76%, 0.04) 0px, transparent 50%),
+    radial-gradient(at 0% 100%, hsla(160, 84%, 39%, 0.06) 0px, transparent 50%);
+}
+
+/* Hide markdown editor fullscreen button to prevent unmount scroll bugs */
+.w-md-editor-toolbar li[data-name="fullscreen"] {
+  display: none !important;
 }

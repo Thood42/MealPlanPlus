@@ -9,6 +9,10 @@ import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, Plus, X, Loader2, Save } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/components/ui/toast';
+import { MarkdownEditor } from '@/components/ui/markdown-editor';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { MarkdownViewer } from '@/components/ui/markdown-viewer';
+import { Maximize2 } from 'lucide-react';
 
 export default function NewRecipePage() {
   const router = useRouter();
@@ -141,10 +145,47 @@ export default function NewRecipePage() {
         <Card className="mt-4">
           <CardContent className="p-4">
             <div>
-              <label className="text-sm font-medium text-foreground mb-1.5 block">Notes</label>
-              <textarea className="flex w-full rounded-lg border border-border bg-background/50 backdrop-blur-sm px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[80px] transition-all"
-                value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} placeholder="Any additional notes..." />
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-sm font-medium text-foreground">Notes</label>
+              <Dialog onOpenChange={(open) => {
+                if (!open) {
+                  setTimeout(() => {
+                    document.body.style.pointerEvents = '';
+                    document.body.style.overflow = '';
+                    document.body.removeAttribute('data-scroll-locked');
+                    document.documentElement.style.pointerEvents = '';
+                    document.documentElement.style.overflow = '';
+                    document.documentElement.removeAttribute('data-scroll-locked');
+                  }, 150);
+                }
+              }}>
+                <DialogTrigger asChild>
+                  <Button type="button" variant="outline" size="sm">
+                    <Maximize2 className="h-4 w-4 mr-2" /> Edit Notes
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-4xl w-[90vw] h-[85vh] flex flex-col p-6">
+                  <DialogHeader>
+                    <DialogTitle>Edit Notes</DialogTitle>
+                  </DialogHeader>
+                  <div className="flex-1 overflow-hidden mt-4">
+                    <MarkdownEditor
+                      value={form.notes}
+                      onChange={(val) => setForm({ ...form, notes: val || '' })}
+                      placeholder="Any additional notes... (Markdown supported)"
+                      height={500}
+                    />
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
+            {form.notes ? (
+              <div className="border border-border/50 rounded-lg p-4 bg-muted/30 max-h-48 overflow-y-auto">
+                <MarkdownViewer content={form.notes} />
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground italic">No notes added.</p>
+            )}
           </CardContent>
         </Card>
         <div className="flex justify-end gap-3 mt-4">

@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useToast } from '@/components/ui/toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { quantityToFraction } from '@/lib/ingredient-parser';
+import { MarkdownViewer } from '@/components/ui/markdown-viewer';
 
 interface RecipeCardProps {
   recipe: {
@@ -107,7 +108,9 @@ export function RecipeCard({ recipe, viewMode = 'grid', draggable = false, onDel
               <div>
                 <h4 className="font-semibold mb-2 text-foreground">Instructions & Notes</h4>
                 {recipe.notes ? (
-                  <div className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">{recipe.notes}</div>
+                  <div className="text-sm">
+                    <MarkdownViewer content={recipe.notes} />
+                  </div>
                 ) : (
                   <p className="text-sm text-muted-foreground italic">No instructions or notes provided.</p>
                 )}

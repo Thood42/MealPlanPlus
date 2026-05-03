@@ -11,6 +11,7 @@ import {
 import { ArrowLeft, ExternalLink, Users, UtensilsCrossed, Pencil, Trash2, Copy, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { quantityToFraction } from '@/lib/ingredient-parser';
+import { MarkdownViewer } from '@/components/ui/markdown-viewer';
 
 interface Recipe {
   id: string;
@@ -214,7 +215,7 @@ export default function RecipeDetailPage({ params }: { params: { id: string } })
         <Card>
           <CardHeader><CardTitle>Notes</CardTitle></CardHeader>
           <CardContent>
-            <p className="text-muted-foreground whitespace-pre-wrap">{recipe.notes}</p>
+            <MarkdownViewer content={recipe.notes} />
           </CardContent>
         </Card>
       )}
