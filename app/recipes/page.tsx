@@ -14,6 +14,7 @@ export default function RecipesPage() {
     id: string; title: string; description: string | null; imageUrl: string | null;
     sourceUrl: string | null; servingsRaw: string | null; servingsCount: number | null;
     tags: { id: string; name: string }[]; ingredients: { id: string; name: string }[];
+    notes: string | null;
     createdAt: string;
   }>>([]);
   const [isLoading, setIsLoading] = useState(true);

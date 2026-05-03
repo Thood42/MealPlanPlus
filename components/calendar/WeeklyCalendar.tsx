@@ -5,7 +5,9 @@ import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDraggable, us
 import { format } from 'date-fns';
 import { useCalendarStore, MealSlot } from '@/store/useCalendarStore';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, ChevronRight, CalendarDays, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, X, ExternalLink } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import Link from 'next/link';
 import { cn, MEAL_TYPE_LABELS, MEAL_TYPE_COLORS, formatDateShort } from '@/lib/utils';
 
 const MEAL_TYPES = ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'] as const;
@@ -24,7 +26,7 @@ export function WeeklyCalendar({ sidePanel }: WeeklyCalendarProps) {
     setLoading(true);
     try {
       const { start, end } = getWeekDateRange();
-      const res = await fetch(`/api/meal-slots?start=${start}&end=${end}`);
+      const res = await fetch(`/MealPlanPlus/api/meal-slots?start=${start}&end=${end}`);
       if (res.ok) { const data = await res.json(); setMealSlots(data); }
     } finally { setLoading(false); }
   }, [currentWeekStart]);
@@ -44,7 +46,7 @@ export function WeeklyCalendar({ sidePanel }: WeeklyCalendarProps) {
     if (!dateStr || !mealType) return;
 
     try {
-      const res = await fetch('/api/meal-slots', {
+      const res = await fetch('/MealPlanPlus/api/meal-slots', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date: dateStr, mealType, recipeId }),
@@ -55,7 +57,7 @@ export function WeeklyCalendar({ sidePanel }: WeeklyCalendarProps) {
 
   const handleRemoveSlot = async (slotId: string) => {
     removeMealSlot(slotId);
-    await fetch(`/api/meal-slots?id=${slotId}`, { method: 'DELETE' });
+    await fetch(`/MealPlanPlus/api/meal-slots?id=${slotId}`, { method: 'DELETE' });
   };
 
   const weekLabel = `${format(weekDays[0], 'MMM d')} — ${format(weekDays[6], 'MMM d, yyyy')}`;
@@ -113,13 +115,53 @@ function DroppableSlot({ id, mealType, slots, onRemove }: {
         {MEAL_TYPE_LABELS[mealType]}
       </div>
       {slots.map((slot) => (
-        <div key={slot.id} className="group relative bg-card/90 backdrop-blur-sm rounded-md p-1.5 mb-0.5 text-xs border border-border/30">
-          <span className="line-clamp-1">{slot.recipe.title}</span>
-          <button onClick={() => onRemove(slot.id)}
-            className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-            <X className="h-2.5 w-2.5" />
-          </button>
-        </div>
+        <Dialog key={slot.id}>
+          <div className="group relative mb-0.5">
+            <DialogTrigger asChild>
+              <button className="w-full text-left bg-card/90 backdrop-blur-sm rounded-md p-1.5 text-xs border border-border/30 hover:border-primary/50 hover:bg-card transition-colors">
+                <span className="line-clamp-1">{slot.recipe.title}</span>
+              </button>
+            </DialogTrigger>
+            <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRemove(slot.id); }}
+              className="absolute -top-1 -right-1 z-10 h-4 w-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+              <X className="h-2.5 w-2.5" />
+            </button>
+          </div>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex justify-between items-start pr-6">
+                {slot.recipe.title}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              {slot.recipe.imageUrl && (
+                <div className="w-full h-48 rounded-md overflow-hidden relative">
+                  <img src={slot.recipe.imageUrl} alt={slot.recipe.title} className="object-cover w-full h-full" />
+                </div>
+              )}
+              {slot.recipe.ingredients && slot.recipe.ingredients.length > 0 && (
+                <div>
+                  <h4 className="font-medium text-sm mb-2">Ingredients</h4>
+                  <ul className="text-sm text-muted-foreground space-y-1 max-h-48 overflow-y-auto">
+                    {slot.recipe.ingredients.map(ing => (
+                      <li key={ing.id}>
+                        • {ing.quantityPortion ? `${ing.quantityPortion} ` : ''}{ing.unit ? `${ing.unit} ` : ''}{ing.name}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="pt-2 flex justify-end">
+                <Button asChild variant="default" size="sm">
+                  <Link href={`/recipes/${slot.recipe.id}`} target="_blank">
+                    <ExternalLink className="h-4 w-4 mr-2" />
+                    Open Full Recipe
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       ))}
     </div>
   );

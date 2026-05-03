@@ -37,7 +37,7 @@ export function QuickAddBar({ onRecipeAdded }: QuickAddBarProps) {
     setPreview(null);
 
     try {
-      const res = await fetch(`/api/scrape`, {
+      const res = await fetch(`/MealPlanPlus/api/scrape`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: url.trim() }),
@@ -61,7 +61,7 @@ export function QuickAddBar({ onRecipeAdded }: QuickAddBarProps) {
     setIsSaving(true);
 
     try {
-      const res = await fetch('/api/recipes', {
+      const res = await fetch('/MealPlanPlus/api/recipes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(preview),

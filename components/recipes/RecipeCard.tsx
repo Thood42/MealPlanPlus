@@ -4,9 +4,10 @@ import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Trash2, ExternalLink, GripVertical, Users, Pencil } from 'lucide-react';
+import { Trash2, ExternalLink, GripVertical, Users, Pencil, Eye, BookOpen } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/components/ui/toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
 interface RecipeCardProps {
   recipe: {
@@ -19,6 +20,7 @@ interface RecipeCardProps {
     servingsCount: number | null;
     tags: { id: string; name: string }[];
     ingredients: { id: string; name: string }[];
+    notes: string | null;
     createdAt: string;
   };
   viewMode?: 'grid' | 'list';
@@ -36,7 +38,7 @@ export function RecipeCard({ recipe, viewMode = 'grid', draggable = false, onDel
     if (!onDelete) return;
     setIsDeleting(true);
     try {
-      const res = await fetch(`/api/recipes?id=${recipe.id}`, { method: 'DELETE' });
+      const res = await fetch(`/MealPlanPlus/api/recipes?id=${recipe.id}`, { method: 'DELETE' });
       if (res.ok) {
         onDelete(recipe.id);
         toast(`"${recipe.title}" deleted`, 'success');
@@ -49,6 +51,54 @@ export function RecipeCard({ recipe, viewMode = 'grid', draggable = false, onDel
       setIsDeleting(false);
     }
   };
+
+  const renderQuickView = () => (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="icon" className={viewMode === 'list' ? 'h-8 w-8' : 'h-7 w-7'} onClick={(e) => e.stopPropagation()}>
+          <BookOpen className={viewMode === 'list' ? 'h-4 w-4' : 'h-3.5 w-3.5'} />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <DialogHeader className="shrink-0">
+          <DialogTitle className="text-xl pr-6">{recipe.title}</DialogTitle>
+        </DialogHeader>
+        <div className="flex-1 overflow-y-auto pr-2 space-y-6 mt-2">
+          {recipe.imageUrl && (
+            <div className="w-full h-48 sm:h-64 rounded-md overflow-hidden relative">
+              <img src={recipe.imageUrl} alt={recipe.title} className="object-cover w-full h-full" />
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+            <div className="sm:col-span-1 space-y-4">
+              <div>
+                <h4 className="font-semibold mb-2 text-foreground">Ingredients</h4>
+                {recipe.ingredients.length > 0 ? (
+                  <ul className="text-sm space-y-1.5 text-muted-foreground">
+                    {recipe.ingredients.map(ing => (
+                      <li key={ing.id}>• {ing.name}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No ingredients.</p>
+                )}
+              </div>
+            </div>
+            <div className="sm:col-span-2 space-y-4">
+              <div>
+                <h4 className="font-semibold mb-2 text-foreground">Instructions & Notes</h4>
+                {recipe.notes ? (
+                  <div className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">{recipe.notes}</div>
+                ) : (
+                  <p className="text-sm text-muted-foreground italic">No instructions or notes provided.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 
   if (viewMode === 'list') {
     return (
@@ -85,6 +135,7 @@ export function RecipeCard({ recipe, viewMode = 'grid', draggable = false, onDel
               {recipe.tags.slice(0, 2).map((tag) => (
                 <Badge key={tag.id} variant="secondary">{tag.name}</Badge>
               ))}
+              {renderQuickView()}
               {recipe.sourceUrl && (
                 <a href={recipe.sourceUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
                   <Button variant="ghost" size="icon" className="h-8 w-8">
@@ -160,6 +211,7 @@ export function RecipeCard({ recipe, viewMode = 'grid', draggable = false, onDel
             <span>{recipe.ingredients.length} ingredients</span>
           </div>
           <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            {renderQuickView()}
             {recipe.sourceUrl && (
               <a href={recipe.sourceUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
                 <Button variant="ghost" size="icon" className="h-7 w-7">
