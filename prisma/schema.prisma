@@ -1,0 +1,61 @@
+// Prisma schema for MealPlanPlus
+// Defines Recipe, Ingredient, MealSlot, and Tag models
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Recipe {
+  id            String       @id @default(cuid())
+  title         String
+  sourceUrl     String?
+  description   String?
+  imageUrl      String?
+  servingsRaw   String?      // e.g. "Serves 4"
+  servingsCount Int?
+  tags          Tag[]
+  ingredients   Ingredient[]
+  mealSlots     MealSlot[]
+  notes         String?
+  createdAt     DateTime     @default(now())
+}
+
+model Ingredient {
+  id              String  @id @default(cuid())
+  recipeId        String
+  recipe          Recipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  rawText         String  // "2½ cups plain flour"
+  name            String  // "plain flour"
+  quantityTotal   Float?  // 2.5  (full recipe)
+  quantityPortion Float?  // 0.625 (per serving)
+  unit            String? // "cups"
+  notes           String? // "sifted"
+}
+
+model MealSlot {
+  id       String   @id @default(cuid())
+  date     DateTime
+  mealType MealType
+  recipeId String
+  recipe   Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@unique([date, mealType])
+}
+
+model Tag {
+  id      String   @id @default(cuid())
+  name    String   @unique
+  recipes Recipe[]
+}
+
+enum MealType {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+}

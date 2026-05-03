@@ -1,0 +1,144 @@
+'use client';
+
+import React, { useEffect, useCallback } from 'react';
+import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDraggable, useDroppable, closestCenter } from '@dnd-kit/core';
+import { format } from 'date-fns';
+import { useCalendarStore, MealSlot } from '@/store/useCalendarStore';
+import { Button } from '@/components/ui/button';
+import { ChevronLeft, ChevronRight, CalendarDays, X } from 'lucide-react';
+import { cn, MEAL_TYPE_LABELS, MEAL_TYPE_COLORS, formatDateShort } from '@/lib/utils';
+
+const MEAL_TYPES = ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'] as const;
+
+interface WeeklyCalendarProps {
+  sidePanel?: React.ReactNode;
+}
+
+export function WeeklyCalendar({ sidePanel }: WeeklyCalendarProps) {
+  const { currentWeekStart, mealSlots, isLoading, goToPreviousWeek, goToNextWeek,
+    goToCurrentWeek, setMealSlots, addMealSlot, removeMealSlot, setLoading, getWeekDays, getWeekDateRange } = useCalendarStore();
+  const [activeDrag, setActiveDrag] = React.useState<string | null>(null);
+  const weekDays = getWeekDays();
+
+  const fetchSlots = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { start, end } = getWeekDateRange();
+      const res = await fetch(`/api/meal-slots?start=${start}&end=${end}`);
+      if (res.ok) { const data = await res.json(); setMealSlots(data); }
+    } finally { setLoading(false); }
+  }, [currentWeekStart]);
+
+  useEffect(() => { fetchSlots(); }, [fetchSlots]);
+
+  const handleDragStart = (event: DragStartEvent) => {
+    setActiveDrag(event.active.id as string);
+  };
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    setActiveDrag(null);
+    const { active, over } = event;
+    if (!over) return;
+    const recipeId = active.id as string;
+    const [dateStr, mealType] = (over.id as string).split('::');
+    if (!dateStr || !mealType) return;
+
+    try {
+      const res = await fetch('/api/meal-slots', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: dateStr, mealType, recipeId }),
+      });
+      if (res.ok) { const slot = await res.json(); addMealSlot(slot); }
+    } catch (err) { console.error('Failed to create meal slot:', err); }
+  };
+
+  const handleRemoveSlot = async (slotId: string) => {
+    removeMealSlot(slotId);
+    await fetch(`/api/meal-slots?id=${slotId}`, { method: 'DELETE' });
+  };
+
+  const weekLabel = `${format(weekDays[0], 'MMM d')} — ${format(weekDays[6], 'MMM d, yyyy')}`;
+
+  return (
+    <DndContext collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+      <div className="flex gap-6">
+        {sidePanel && <div className="w-72 shrink-0">{sidePanel}</div>}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="icon" onClick={goToPreviousWeek}><ChevronLeft className="h-4 w-4" /></Button>
+              <Button variant="outline" size="icon" onClick={goToNextWeek}><ChevronRight className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="sm" onClick={goToCurrentWeek}>
+                <CalendarDays className="h-4 w-4 mr-1" /> Today
+              </Button>
+            </div>
+            <h2 className="text-lg font-semibold text-foreground">{weekLabel}</h2>
+          </div>
+          <div className="grid grid-cols-7 gap-2">
+            {weekDays.map((day) => (
+              <div key={day.toISOString()} className="text-center">
+                <div className={cn('text-xs font-medium py-2 rounded-lg mb-2',
+                  format(day, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd')
+                    ? 'bg-primary/10 text-primary' : 'text-muted-foreground')}>
+                  <div>{format(day, 'EEE')}</div>
+                  <div className="text-lg font-bold">{format(day, 'd')}</div>
+                </div>
+                {MEAL_TYPES.map((mealType) => (
+                  <DroppableSlot key={`${format(day, 'yyyy-MM-dd')}::${mealType}`}
+                    id={`${format(day, 'yyyy-MM-dd')}::${mealType}`} mealType={mealType}
+                    slots={mealSlots.filter(s => s.date.startsWith(format(day, 'yyyy-MM-dd')) && s.mealType === mealType)}
+                    onRemove={handleRemoveSlot} />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </DndContext>
+  );
+}
+
+function DroppableSlot({ id, mealType, slots, onRemove }: {
+  id: string; mealType: string; slots: MealSlot[]; onRemove: (id: string) => void;
+}) {
+  const { isOver, setNodeRef } = useDroppable({ id });
+  return (
+    <div ref={setNodeRef} className={cn(
+      'min-h-[60px] rounded-lg border border-dashed border-border/50 p-1 mb-1 transition-all duration-200',
+      isOver && 'border-primary bg-primary/5 scale-[1.02]',
+      MEAL_TYPE_COLORS[mealType]?.split(' ')[0]
+    )}>
+      <div className="text-[10px] font-medium text-muted-foreground mb-0.5 px-1">
+        {MEAL_TYPE_LABELS[mealType]}
+      </div>
+      {slots.map((slot) => (
+        <div key={slot.id} className="group relative bg-card/90 backdrop-blur-sm rounded-md p-1.5 mb-0.5 text-xs border border-border/30">
+          <span className="line-clamp-1">{slot.recipe.title}</span>
+          <button onClick={() => onRemove(slot.id)}
+            className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+            <X className="h-2.5 w-2.5" />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function DraggableRecipe({ id, title, imageUrl }: { id: string; title: string; imageUrl: string | null }) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id });
+  const style = transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined;
+
+  return (
+    <div ref={setNodeRef} style={style} {...listeners} {...attributes}
+      className={cn('flex items-center gap-2 p-2 rounded-lg border border-border/50 bg-card/80 cursor-grab text-sm transition-all',
+        isDragging && 'opacity-50 scale-95', 'hover:border-primary/30 hover:bg-card')}>
+      {imageUrl ? (
+        <img src={imageUrl} alt={title} className="h-8 w-8 rounded object-cover shrink-0" />
+      ) : (
+        <div className="h-8 w-8 rounded bg-primary/10 flex items-center justify-center shrink-0 text-xs">🍽️</div>
+      )}
+      <span className="truncate">{title}</span>
+    </div>
+  );
+}

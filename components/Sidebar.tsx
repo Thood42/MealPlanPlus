@@ -1,0 +1,56 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { cn } from '@/lib/utils';
+import { Home, BookOpen, CalendarDays, ShoppingCart, Settings, ChefHat } from 'lucide-react';
+
+const navItems = [
+  { href: '/', label: 'Dashboard', icon: Home },
+  { href: '/recipes', label: 'Recipes', icon: BookOpen },
+  { href: '/plan', label: 'Meal Plan', icon: CalendarDays },
+  { href: '/plan/shopping-list', label: 'Shopping List', icon: ShoppingCart },
+  { href: '/settings', label: 'Settings', icon: Settings },
+];
+
+export function Sidebar() {
+  const pathname = usePathname();
+
+  return (
+    <aside className="fixed left-0 top-0 h-screen w-64 bg-card/50 backdrop-blur-xl border-r border-border/50 flex flex-col z-40">
+      <div className="p-6 flex items-center gap-3">
+        <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/25">
+          <ChefHat className="h-5 w-5 text-white" />
+        </div>
+        <div>
+          <h1 className="font-bold text-lg text-foreground tracking-tight">MealPlan+</h1>
+          <p className="text-xs text-muted-foreground">Your recipe hub</p>
+        </div>
+      </div>
+      <nav className="flex-1 px-3 space-y-1">
+        {navItems.map((item) => {
+          const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+          return (
+            <Link key={item.href} href={item.href}
+              className={cn(
+                'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200',
+                isActive
+                  ? 'bg-primary/10 text-primary shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-accent/50'
+              )}>
+              <item.icon className={cn('h-4 w-4', isActive && 'text-primary')} />
+              {item.label}
+              {isActive && <div className="ml-auto h-1.5 w-1.5 rounded-full bg-primary" />}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="p-4 mx-3 mb-4 rounded-xl bg-gradient-to-br from-primary/5 to-accent/5 border border-border/30">
+        <p className="text-xs text-muted-foreground">
+          Plan your meals, save recipes, and generate shopping lists — all in one place.
+        </p>
+      </div>
+    </aside>
+  );
+}
