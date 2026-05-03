@@ -40,7 +40,7 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
   useEffect(() => {
     const fetchRecipe = async () => {
       try {
-        const res = await fetch(`/api/recipes/${params.id}`);
+        const res = await fetch(`/MealPlanPlus/api/recipes/${params.id}`);
         if (!res.ok) throw new Error('Recipe not found');
         const data: RecipeData = await res.json();
         setForm({
@@ -83,7 +83,7 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
     setIsSubmitting(true);
     setError(null);
     try {
-      const res = await fetch(`/api/recipes/${params.id}`, {
+      const res = await fetch(`/MealPlanPlus/api/recipes/${params.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

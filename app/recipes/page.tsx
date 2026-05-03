@@ -24,7 +24,7 @@ export default function RecipesPage() {
   const fetchRecipes = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/recipes');
+      const res = await fetch('/MealPlanPlus/api/recipes');
       if (res.ok) setRecipes(await res.json());
     } finally { setIsLoading(false); }
   };

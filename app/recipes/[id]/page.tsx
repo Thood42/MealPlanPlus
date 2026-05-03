@@ -39,7 +39,7 @@ export default function RecipeDetailPage({ params }: { params: { id: string } })
   const [isDuplicating, setIsDuplicating] = useState(false);
 
   useEffect(() => {
-    fetch(`/api/recipes/${params.id}`)
+    fetch(`/MealPlanPlus/api/recipes/${params.id}`)
       .then((r) => { if (!r.ok) throw new Error('Not found'); return r.json(); })
       .then(setRecipe)
       .catch(() => router.push('/recipes'))
@@ -49,7 +49,7 @@ export default function RecipeDetailPage({ params }: { params: { id: string } })
   const handleDelete = async () => {
     setIsDeleting(true);
     try {
-      const res = await fetch(`/api/recipes?id=${params.id}`, { method: 'DELETE' });
+      const res = await fetch(`/MealPlanPlus/api/recipes?id=${params.id}`, { method: 'DELETE' });
       if (res.ok) router.push('/recipes');
     } finally { setIsDeleting(false); }
   };
@@ -58,7 +58,7 @@ export default function RecipeDetailPage({ params }: { params: { id: string } })
     if (!recipe) return;
     setIsDuplicating(true);
     try {
-      const res = await fetch('/api/recipes', {
+      const res = await fetch('/MealPlanPlus/api/recipes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

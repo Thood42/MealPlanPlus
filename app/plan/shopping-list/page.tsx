@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Printer, Copy, Check, ShoppingCart, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Printer, Copy, Check, ShoppingCart, ArrowLeft, ChevronLeft, ChevronRight, Trash2, List, BookOpen } from 'lucide-react';
 import Link from 'next/link';
 import { format, startOfWeek, addDays } from 'date-fns';
 import { quantityToFraction } from '@/lib/ingredient-parser';
@@ -15,12 +15,22 @@ interface AggregatedIngredient {
   unit: string | null;
 }
 
+interface RecipeGroup {
+  recipeId: string;
+  title: string;
+  ingredients: AggregatedIngredient[];
+}
+
 export default function ShoppingListPage() {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [ingredients, setIngredients] = useState<AggregatedIngredient[]>([]);
+  const [recipeGroups, setRecipeGroups] = useState<RecipeGroup[]>([]);
   const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [deletedItems, setDeletedItems] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [viewMode, setViewMode] = useState<'aggregated' | 'recipe'>('aggregated');
+  const [filterMode, setFilterMode] = useState<'all' | 'unchecked' | 'checked'>('all');
 
   useEffect(() => {
     const fetchList = async () => {
@@ -28,15 +38,26 @@ export default function ShoppingListPage() {
       try {
         const start = format(weekStart, 'yyyy-MM-dd');
         const end = format(addDays(weekStart, 6), 'yyyy-MM-dd');
-        const res = await fetch(`/api/meal-slots?start=${start}&end=${end}`);
+        const res = await fetch(`/MealPlanPlus/api/meal-slots?start=${start}&end=${end}`);
         if (!res.ok) return;
         const slots = await res.json();
 
         // Aggregate ingredients
         const map = new Map<string, AggregatedIngredient>();
+        const rGroupsMap = new Map<string, { recipeId: string, title: string, ingredients: Map<string, AggregatedIngredient> }>();
+
         for (const slot of slots) {
+          if (!slot.recipe) continue;
+          
+          if (!rGroupsMap.has(slot.recipe.id)) {
+            rGroupsMap.set(slot.recipe.id, { recipeId: slot.recipe.id, title: slot.recipe.title, ingredients: new Map() });
+          }
+          const group = rGroupsMap.get(slot.recipe.id)!;
+
           for (const ing of slot.recipe.ingredients) {
             const key = `${ing.name.toLowerCase()}::${ing.unit || ''}`;
+            
+            // Global aggregation
             const existing = map.get(key);
             if (existing) {
               if (existing.quantity !== null && ing.quantityPortion !== null) {
@@ -45,9 +66,24 @@ export default function ShoppingListPage() {
             } else {
               map.set(key, { name: ing.name, quantity: ing.quantityPortion, unit: ing.unit });
             }
+
+            // Recipe group aggregation
+            const gExisting = group.ingredients.get(key);
+            if (gExisting) {
+              if (gExisting.quantity !== null && ing.quantityPortion !== null) {
+                gExisting.quantity += ing.quantityPortion;
+              }
+            } else {
+              group.ingredients.set(key, { name: ing.name, quantity: ing.quantityPortion, unit: ing.unit });
+            }
           }
         }
         setIngredients(Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name)));
+        setRecipeGroups(Array.from(rGroupsMap.values()).map(g => ({
+          recipeId: g.recipeId,
+          title: g.title,
+          ingredients: Array.from(g.ingredients.values()).sort((a, b) => a.name.localeCompare(b.name))
+        })));
       } finally { setIsLoading(false); }
     };
     fetchList();
@@ -59,8 +95,15 @@ export default function ShoppingListPage() {
     setChecked(next);
   };
 
+  const deleteChecked = () => {
+    const nextDeleted = new Set(deletedItems);
+    checked.forEach(item => nextDeleted.add(item));
+    setDeletedItems(nextDeleted);
+    setChecked(new Set()); // clear checked after deleting
+  };
+
   const handleCopy = () => {
-    const text = ingredients.map(i => {
+    const text = visibleIngredients.map(i => {
       const qty = i.quantity ? quantityToFraction(i.quantity) + ' ' : '';
       const unit = i.unit ? i.unit + ' ' : '';
       return `${checked.has(i.name) ? '✓' : '☐'} ${qty}${unit}${i.name}`;
@@ -72,8 +115,40 @@ export default function ShoppingListPage() {
 
   const weekLabel = `${format(weekStart, 'MMM d')} — ${format(addDays(weekStart, 6), 'MMM d, yyyy')}`;
 
+  const filterIngredient = (ing: AggregatedIngredient) => {
+    if (deletedItems.has(ing.name)) return false;
+    if (filterMode === 'checked' && !checked.has(ing.name)) return false;
+    if (filterMode === 'unchecked' && checked.has(ing.name)) return false;
+    return true;
+  };
+
+  const visibleIngredients = ingredients.filter(filterIngredient);
+  const visibleGroups = recipeGroups.map(g => ({
+    ...g,
+    ingredients: g.ingredients.filter(filterIngredient)
+  })).filter(g => g.ingredients.length > 0);
+
+  const IngredientItem = ({ ing, isLast }: { ing: AggregatedIngredient, isLast: boolean }) => (
+    <button onClick={() => toggle(ing.name)}
+      className={`flex items-center gap-3 w-full text-left py-2.5 px-2 rounded-lg transition-all
+        ${checked.has(ing.name) ? 'opacity-50' : 'hover:bg-accent/50'}
+        ${!isLast ? 'border-b border-border/20' : ''}`}>
+      <div className={`h-5 w-5 rounded border-2 flex items-center justify-center shrink-0 transition-colors
+        ${checked.has(ing.name) ? 'bg-primary border-primary' : 'border-border'}`}>
+        {checked.has(ing.name) && <Check className="h-3 w-3 text-primary-foreground" />}
+      </div>
+      <span className={`flex-1 ${checked.has(ing.name) ? 'line-through' : ''}`}>
+        {ing.quantity !== null && (
+          <span className="font-semibold">{quantityToFraction(ing.quantity)} </span>
+        )}
+        {ing.unit && <span>{ing.unit} </span>}
+        {ing.name}
+      </span>
+    </button>
+  );
+
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="max-w-3xl mx-auto space-y-6 pb-20">
       <div className="flex items-center gap-3">
         <Link href="/plan"><Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button></Link>
         <div className="flex-1">
@@ -81,33 +156,57 @@ export default function ShoppingListPage() {
           <p className="text-muted-foreground mt-1">Aggregated ingredients for your meal plan</p>
         </div>
       </div>
-      <div className="flex items-center justify-between">
+      
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" onClick={() => setWeekStart(addDays(weekStart, -7))}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <span className="text-sm font-medium text-foreground">{weekLabel}</span>
+          <span className="text-sm font-medium text-foreground whitespace-nowrap">{weekLabel}</span>
           <Button variant="outline" size="icon" onClick={() => setWeekStart(addDays(weekStart, 7))}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={handleCopy}>
-            {copied ? <Check className="h-4 w-4 mr-1" /> : <Copy className="h-4 w-4 mr-1" />}
-            {copied ? 'Copied!' : 'Copy'}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => window.print()}>
-            <Printer className="h-4 w-4 mr-1" />Print
-          </Button>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <select 
+            className="border border-input bg-background rounded-md px-3 py-2 text-sm"
+            value={filterMode}
+            onChange={(e) => setFilterMode(e.target.value as any)}
+          >
+            <option value="all">All Items</option>
+            <option value="unchecked">Unchecked Only</option>
+            <option value="checked">Checked Only</option>
+          </select>
+          <div className="flex bg-muted p-1 rounded-md">
+            <button onClick={() => setViewMode('aggregated')} className={`px-3 py-1.5 rounded text-sm flex items-center gap-2 ${viewMode === 'aggregated' ? 'bg-background shadow-sm' : ''}`}><List className="w-4 h-4" /> Aggregated</button>
+            <button onClick={() => setViewMode('recipe')} className={`px-3 py-1.5 rounded text-sm flex items-center gap-2 ${viewMode === 'recipe' ? 'bg-background shadow-sm' : ''}`}><BookOpen className="w-4 h-4" /> By Recipe</button>
+          </div>
         </div>
       </div>
+
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" onClick={handleCopy}>
+          {copied ? <Check className="h-4 w-4 mr-1" /> : <Copy className="h-4 w-4 mr-1" />}
+          {copied ? 'Copied!' : 'Copy List'}
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => window.print()}>
+          <Printer className="h-4 w-4 mr-1" />Print
+        </Button>
+        {checked.size > 0 && (
+          <Button variant="destructive" size="sm" onClick={deleteChecked}>
+            <Trash2 className="h-4 w-4 mr-1" /> Delete Checked ({checked.size})
+          </Button>
+        )}
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ShoppingCart className="h-5 w-5 text-primary" />
-            {ingredients.length} items
+            {viewMode === 'aggregated' ? visibleIngredients.length : visibleGroups.reduce((acc, g) => acc + g.ingredients.length, 0)} items
             {checked.size > 0 && (
-              <Badge variant="secondary" className="ml-2">{checked.size} checked</Badge>
+              <Badge variant="secondary" className="ml-2">{checked.size} selected</Badge>
             )}
           </CardTitle>
         </CardHeader>
@@ -120,26 +219,38 @@ export default function ShoppingListPage() {
               <p>No meals planned for this week yet</p>
               <Link href="/plan"><Button variant="link" className="mt-2">Plan meals →</Button></Link>
             </div>
+          ) : visibleIngredients.length === 0 ? (
+             <div className="text-center py-8 text-muted-foreground">
+              <p>No ingredients match the current filter.</p>
+            </div>
           ) : (
-            <div className="space-y-0">
-              {ingredients.map((ing, i) => (
-                <button key={`${ing.name}-${i}`} onClick={() => toggle(ing.name)}
-                  className={`flex items-center gap-3 w-full text-left py-2.5 px-2 rounded-lg transition-all
-                    ${checked.has(ing.name) ? 'opacity-50' : 'hover:bg-accent/50'}
-                    ${i !== ingredients.length - 1 ? 'border-b border-border/20' : ''}`}>
-                  <div className={`h-5 w-5 rounded border-2 flex items-center justify-center shrink-0 transition-colors
-                    ${checked.has(ing.name) ? 'bg-primary border-primary' : 'border-border'}`}>
-                    {checked.has(ing.name) && <Check className="h-3 w-3 text-primary-foreground" />}
-                  </div>
-                  <span className={`flex-1 ${checked.has(ing.name) ? 'line-through' : ''}`}>
-                    {ing.quantity !== null && (
-                      <span className="font-semibold">{quantityToFraction(ing.quantity)} </span>
-                    )}
-                    {ing.unit && <span>{ing.unit} </span>}
-                    {ing.name}
-                  </span>
-                </button>
-              ))}
+            <div className="space-y-6">
+              {viewMode === 'aggregated' && (
+                <div className="space-y-0">
+                  {visibleIngredients.map((ing, i) => (
+                    <IngredientItem key={`agg-${ing.name}-${i}`} ing={ing} isLast={i === visibleIngredients.length - 1} />
+                  ))}
+                </div>
+              )}
+              
+              {viewMode === 'recipe' && (
+                <div className="space-y-6">
+                  {visibleGroups.map((group) => (
+                    <div key={group.recipeId} className="space-y-2">
+                      <h3 className="font-semibold text-lg border-b pb-2 flex items-center gap-2">
+                        <BookOpen className="w-4 h-4 text-primary" />
+                        {group.title}
+                        <Badge variant="outline" className="ml-auto font-normal">{group.ingredients.length} items</Badge>
+                      </h3>
+                      <div className="space-y-0">
+                        {group.ingredients.map((ing, i) => (
+                          <IngredientItem key={`rec-${group.recipeId}-${ing.name}-${i}`} ing={ing} isLast={i === group.ingredients.length - 1} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </CardContent>

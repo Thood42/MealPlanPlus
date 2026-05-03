@@ -38,7 +38,7 @@ export default function NewRecipePage() {
     if (!form.title.trim()) return;
     setIsSubmitting(true);
     try {
-      const res = await fetch('/api/recipes', {
+      const res = await fetch('/MealPlanPlus/api/recipes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -16,7 +16,7 @@ export default function PlanPage() {
   const [search, setSearch] = useState('');
 
   useEffect(() => {
-    fetch('/api/recipes').then(r => r.json()).then(setRecipes).catch(console.error);
+    fetch('/MealPlanPlus/api/recipes').then(r => r.json()).then(setRecipes).catch(console.error);
   }, []);
 
   const filtered = search

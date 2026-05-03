@@ -21,8 +21,8 @@ export default function DashboardPage() {
   const fetchData = async () => {
     try {
       const [recipesRes, slotsRes] = await Promise.all([
-        fetch('/api/recipes'),
-        fetch(`/api/meal-slots?start=${format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd')}&end=${format(addDays(startOfWeek(new Date(), { weekStartsOn: 1 }), 6), 'yyyy-MM-dd')}`),
+        fetch('/MealPlanPlus/api/recipes'),
+        fetch(`/MealPlanPlus/api/meal-slots?start=${format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd')}&end=${format(addDays(startOfWeek(new Date(), { weekStartsOn: 1 }), 6), 'yyyy-MM-dd')}`),
       ]);
       if (recipesRes.ok) {
         const recipes = await recipesRes.json();
