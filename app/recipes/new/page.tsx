@@ -28,6 +28,7 @@ export default function NewRecipePage() {
   const [groupInput, setGroupInput] = useState('');
   const [groups, setGroups] = useState<string[]>([]);
   const [contextMenu, setContextMenu] = useState<{ x: number, y: number, index: number } | null>(null);
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
 
   useEffect(() => {
     const handleClick = () => setContextMenu(null);
@@ -185,7 +186,7 @@ export default function NewRecipePage() {
               <div 
                 key={i} 
                 className="flex gap-2 items-center p-2 border rounded-lg bg-background hover:border-primary/30 transition-colors"
-                draggable
+                draggable={focusedIndex !== i}
                 onDragStart={(e) => e.dataTransfer.setData('application/x-ingredient-index', i.toString())}
                 onContextMenu={(e) => {
                   e.preventDefault();
@@ -195,6 +196,8 @@ export default function NewRecipePage() {
                 <GripVertical className="h-4 w-4 text-muted-foreground cursor-grab active:cursor-grabbing" />
                 <div className="flex-1 flex flex-col sm:flex-row gap-2 items-start sm:items-center">
                   <Input value={ing.rawText} onChange={e => updateIngredient(i, 'rawText', e.target.value)}
+                    onFocus={() => setFocusedIndex(i)}
+                    onBlur={() => setFocusedIndex(null)}
                     placeholder={`e.g. 2½ cups flour`} className="border-none shadow-none focus-visible:ring-0 px-0" />
                   {ing.group && (
                     <Badge variant="secondary" className="shrink-0 flex items-center gap-1">
