@@ -254,6 +254,29 @@ The app uses a dark-first design with CSS custom properties:
 
 ---
 
+---
+
+## Database Backups
+
+The application includes an automated backup mechanism that creates daily snapshots of the PostgreSQL database.
+
+### Automated Backups
+- **Schedule**: Daily at midnight.
+- **Retention**: 7 days of backups are kept.
+- **Storage**: Backups are stored in the `./backups` directory as compressed `.sql.gz` files.
+
+### Manual Backup
+To trigger an immediate backup:
+- **Windows**: `scripts\backup-db.ps1`
+- **Linux/macOS**: `bash scripts/backup-db.sh`
+
+### Restoring from a Backup
+To restore the database from a snapshot (Warning: This will overwrite current data):
+- **Windows**: `scripts\restore-db.ps1 <filename.sql.gz>`
+- **Linux/macOS**: `bash scripts/restore-db.sh <filename.sql.gz>`
+
+---
+
 ## Development Notes
 
 - **No local Node.js required** — everything runs inside Docker

@@ -6,13 +6,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Plus, X, Loader2, Save, GripVertical, Check } from 'lucide-react';
+import { ArrowLeft, Plus, X, Loader2, Save, GripVertical, Check, Maximize2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/components/ui/toast';
 import { MarkdownEditor } from '@/components/ui/markdown-editor';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { MarkdownViewer } from '@/components/ui/markdown-viewer';
-import { Maximize2 } from 'lucide-react';
 
 export default function NewRecipePage() {
   const router = useRouter();
@@ -217,7 +216,6 @@ export default function NewRecipePage() {
         </Card>
         <Card className="mt-4">
           <CardContent className="p-4">
-            <div>
             <div className="flex items-center justify-between mb-2">
               <label className="text-sm font-medium text-foreground">Notes</label>
               <Dialog onOpenChange={(open) => {

@@ -61,5 +61,22 @@ services:
     depends_on:
       - db
 
+  db-backup:
+    image: prodrigestivill/postgres-backup-local:16-alpine
+    container_name: mealplanplus_db_backup
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: mealplanplus
+      POSTGRES_USER: mealplan
+      POSTGRES_PASSWORD: mealplan
+      SCHEDULE: "@daily"
+      BACKUP_KEEP_DAYS: 7
+      BACKUP_SUFFIX: .sql.gz
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      - db
+
 volumes:
   pgdata:

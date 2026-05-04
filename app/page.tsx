@@ -26,13 +26,21 @@ export default function DashboardPage() {
       ]);
       if (recipesRes.ok) {
         const recipes = await recipesRes.json();
-        setStats(prev => ({ ...prev, totalRecipes: recipes.length,
-          totalIngredients: recipes.reduce((acc: number, r: { ingredients: unknown[] }) => acc + r.ingredients.length, 0) }));
+        setStats(prev => ({ ...prev, totalRecipes: recipes.length }));
         setRecentRecipes(recipes.slice(0, 4));
       }
       if (slotsRes.ok) {
         const slots = await slotsRes.json();
-        setStats(prev => ({ ...prev, thisWeekMeals: slots.length }));
+        
+        // Count unique ingredients in this week's slots
+        const activeIngredients = new Set();
+        slots.forEach((slot: any) => {
+          slot.recipe?.ingredients?.forEach((ing: any) => {
+            activeIngredients.add(ing.id);
+          });
+        });
+
+        setStats(prev => ({ ...prev, thisWeekMeals: slots.length, totalIngredients: activeIngredients.size }));
       }
     } catch (err) { console.error('Dashboard fetch error:', err); }
   };
