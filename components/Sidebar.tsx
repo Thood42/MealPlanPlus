@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -14,14 +14,43 @@ const navItems = [
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
+const themes = [
+  { id: 'default', name: 'Emerald', color: '#059669' },
+  { id: 'ocean', name: 'Ocean', color: '#3b82f6' },
+  { id: 'rose', name: 'Rose', color: '#e11d48' },
+  { id: 'violet', name: 'Violet', color: '#8b5cf6' },
+  { id: 'sunset', name: 'Sunset', color: '#f97316' },
+];
+
 export function Sidebar() {
   const pathname = usePathname();
+  const [currentTheme, setCurrentTheme] = useState('default');
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('theme') || 'default';
+    setCurrentTheme(savedTheme);
+    if (savedTheme === 'default') {
+      document.documentElement.removeAttribute('data-theme');
+    } else {
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    }
+  }, []);
+
+  const changeTheme = (theme: string) => {
+    setCurrentTheme(theme);
+    localStorage.setItem('theme', theme);
+    if (theme === 'default') {
+      document.documentElement.removeAttribute('data-theme');
+    } else {
+      document.documentElement.setAttribute('data-theme', theme);
+    }
+  };
 
   return (
     <aside className="fixed left-0 top-0 h-screen w-64 bg-card/50 backdrop-blur-xl border-r border-border/50 flex flex-col z-40">
       <div className="p-6 flex items-center gap-3">
-        <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/25">
-          <ChefHat className="h-5 w-5 text-white" />
+        <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shadow-lg shadow-primary/25">
+          <ChefHat className="h-5 w-5 text-primary-foreground" />
         </div>
         <div>
           <h1 className="font-bold text-lg text-foreground tracking-tight">MealPlan+</h1>
@@ -47,9 +76,23 @@ export function Sidebar() {
         })}
       </nav>
       <div className="p-4 mx-3 mb-4 rounded-xl bg-gradient-to-br from-primary/5 to-accent/5 border border-border/30">
-        <p className="text-xs text-muted-foreground">
-          Plan your meals, save recipes, and generate shopping lists — all in one place.
+        <p className="text-xs text-muted-foreground mb-4">
+          Choose a theme
         </p>
+        <div className="flex items-center justify-between gap-1">
+          {themes.map((theme) => (
+            <button
+              key={theme.id}
+              onClick={() => changeTheme(theme.id)}
+              className={cn(
+                "w-6 h-6 rounded-full border-2 transition-all duration-200",
+                currentTheme === theme.id ? "border-foreground scale-110" : "border-transparent hover:scale-110"
+              )}
+              style={{ backgroundColor: theme.color }}
+              title={theme.name}
+            />
+          ))}
+        </div>
       </div>
     </aside>
   );
