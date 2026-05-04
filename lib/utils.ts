@@ -40,8 +40,8 @@ export const MEAL_TYPE_LABELS: Record<string, string> = {
  * Meal type colors for the calendar
  */
 export const MEAL_TYPE_COLORS: Record<string, string> = {
-  BREAKFAST: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-  LUNCH: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-  DINNER: 'bg-violet-500/10 text-violet-400 border-violet-500/20',
-  SNACK: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+  BREAKFAST: 'bg-orange-500/10 text-orange-500 border-orange-500/20',
+  LUNCH: 'bg-green-500/10 text-green-500 border-green-500/20',
+  DINNER: 'bg-indigo-500/10 text-indigo-500 border-indigo-500/20',
+  SNACK: 'bg-pink-500/10 text-pink-500 border-pink-500/20',
 };

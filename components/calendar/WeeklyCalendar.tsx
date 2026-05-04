@@ -79,25 +79,32 @@ export function WeeklyCalendar({ sidePanel }: WeeklyCalendarProps) {
             <h2 className="text-lg font-semibold text-foreground">{weekLabel}</h2>
           </div>
           <div className="grid grid-cols-7 gap-2">
-            {weekDays.map((day) => (
-              <div key={day.toISOString()} className="text-center">
-                <div className={cn('text-xs font-medium py-2 rounded-lg mb-2',
-                  format(day, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd')
-                    ? 'bg-primary/10 text-primary' : 'text-muted-foreground')}>
-                  <div>{format(day, 'EEE')}</div>
-                  <div className="text-lg font-bold">{format(day, 'd')}</div>
-                </div>
-                {MEAL_TYPES.map((mealType) => {
-                  const isToday = format(day, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd');
-                  return (
-                    <DroppableSlot key={`${format(day, 'yyyy-MM-dd')}::${mealType}`}
-                      id={`${format(day, 'yyyy-MM-dd')}::${mealType}`} mealType={mealType}
+            {weekDays.map((day) => {
+              const isToday = format(day, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd');
+              return (
+                <div key={day.toISOString()} className="text-center">
+                  <div className={cn(
+                    'text-xs font-medium py-2.5 rounded-xl mb-3 transition-all duration-300',
+                    isToday 
+                      ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/20 scale-105' 
+                      : 'text-muted-foreground bg-accent/30'
+                  )}>
+                    <div className={cn(isToday ? "opacity-90" : "opacity-70")}>{format(day, 'EEE')}</div>
+                    <div className="text-lg font-bold tracking-tight">{format(day, 'd')}</div>
+                  </div>
+                  {MEAL_TYPES.map((mealType) => (
+                    <DroppableSlot 
+                      key={`${format(day, 'yyyy-MM-dd')}::${mealType}`}
+                      id={`${format(day, 'yyyy-MM-dd')}::${mealType}`} 
+                      mealType={mealType}
                       slots={mealSlots.filter(s => s.date.startsWith(format(day, 'yyyy-MM-dd')) && s.mealType === mealType)}
-                      onRemove={handleRemoveSlot} isToday={isToday} />
-                  );
-                })}
-              </div>
-            ))}
+                      onRemove={handleRemoveSlot} 
+                      isToday={isToday} 
+                    />
+                  ))}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -111,14 +118,13 @@ function DroppableSlot({ id, mealType, slots, onRemove, isToday }: {
   const { isOver, setNodeRef } = useDroppable({ id });
   return (
     <div ref={setNodeRef} className={cn(
-      'min-h-[100px] rounded-lg border p-1 mb-1 transition-all duration-200',
-      isToday ? 'border-transparent bg-foreground/15 shadow-sm' : 'border-dashed border-border/50',
-      isOver && 'border-primary bg-primary/10 scale-[1.02]',
-      !isToday && MEAL_TYPE_COLORS[mealType]?.split(' ')[0]
+      'min-h-[105px] rounded-xl border p-1.5 mb-2 transition-all duration-300',
+      'border-dashed border-border/40 hover:border-border/80 bg-background/20',
+      isOver && 'border-primary bg-primary/10 scale-[1.03] shadow-lg shadow-primary/10 z-10',
+      !isOver && MEAL_TYPE_COLORS[mealType]?.split(' ')[0]
     )}>
       <div className={cn(
-        "text-[10px] mb-0.5 px-1 transition-all",
-        isToday ? "font-bold text-white tracking-wide" : "font-medium text-muted-foreground"
+        "text-[10px] mb-1 px-1 transition-all uppercase tracking-widest font-semibold text-muted-foreground/60"
       )}>
         {MEAL_TYPE_LABELS[mealType]}
       </div>
