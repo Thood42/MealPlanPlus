@@ -17,6 +17,18 @@ interface WeeklyCalendarProps {
   sidePanel?: React.ReactNode;
 }
 
+function useIsDarkMode() {
+  const [isDark, setIsDark] = React.useState(false);
+  useEffect(() => {
+    const check = () => setIsDark(document.documentElement.classList.contains('dark'));
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+  return isDark;
+}
+
 export function WeeklyCalendar({ sidePanel }: WeeklyCalendarProps) {
   const { currentWeekStart, mealSlots, isLoading, goToPreviousWeek, goToNextWeek,
     goToCurrentWeek, setMealSlots, addMealSlot, removeMealSlot, setLoading, getWeekDays, getWeekDateRange } = useCalendarStore();
@@ -116,16 +128,45 @@ function DroppableSlot({ id, mealType, slots, onRemove, isToday }: {
   id: string; mealType: string; slots: MealSlot[]; onRemove: (id: string) => void; isToday?: boolean;
 }) {
   const { isOver, setNodeRef } = useDroppable({ id });
+  const isDark = useIsDarkMode();
+
+  const getColors = () => {
+    const baseRgb = MEAL_TYPE_COLORS[mealType] || '200, 200, 200';
+    const parts = baseRgb.split(',').map(Number);
+    const amount = isToday ? (isDark ? 40 : -40) : 0;
+    const adjusted = parts.map(c => Math.min(255, Math.max(0, c + amount))).join(', ');
+    const opacity = isToday ? 0.12 : 0.08;
+    const borderOpacity = isToday ? 0.25 : 0.15;
+
+    return {
+      bg: `rgba(${adjusted}, ${opacity})`,
+      text: `rgb(${adjusted})`,
+      border: `rgba(${adjusted}, ${borderOpacity})`
+    };
+  };
+
+  const colors = getColors();
+  const cardBg = isToday 
+    ? (isDark ? 'rgba(60, 64, 76, 0.95)' : 'rgba(215, 215, 215, 0.95)')
+    : undefined;
+
   return (
-    <div ref={setNodeRef} className={cn(
-      'min-h-[105px] rounded-xl border p-1.5 mb-2 transition-all duration-300',
-      'border-dashed border-border/40 hover:border-border/80 bg-background/20',
-      isOver && 'border-primary bg-primary/10 scale-[1.03] shadow-lg shadow-primary/10 z-10',
-      !isOver && MEAL_TYPE_COLORS[mealType]?.split(' ')[0]
-    )}>
-      <div className={cn(
-        "text-[10px] mb-1 px-1 transition-all uppercase tracking-widest font-semibold text-muted-foreground/60"
-      )}>
+    <div 
+      ref={setNodeRef} 
+      className={cn(
+        'min-h-[105px] rounded-xl border p-1.5 mb-2 transition-all duration-300',
+        'border-dashed bg-background/20',
+        isOver && 'border-primary bg-primary/10 scale-[1.03] shadow-lg shadow-primary/10 z-10'
+      )}
+      style={{ 
+        borderColor: !isOver ? colors.border : undefined,
+        backgroundColor: !isOver ? colors.bg : undefined
+      }}
+    >
+      <div 
+        className="text-[10px] mb-1 px-1 transition-all uppercase tracking-widest font-semibold opacity-70"
+        style={{ color: colors.text }}
+      >
         {MEAL_TYPE_LABELS[mealType]}
       </div>
       {slots.map((slot) => (
@@ -134,9 +175,10 @@ function DroppableSlot({ id, mealType, slots, onRemove, isToday }: {
             <DialogTrigger asChild>
               <button 
                 title={slot.recipe.title}
-                className="w-full text-left bg-card/90 backdrop-blur-sm rounded-md p-1.5 text-xs border border-border/30 hover:border-primary/50 hover:bg-card transition-colors"
+                className="w-full text-left shadow-md backdrop-blur-md rounded-lg p-2 text-[11px] font-medium border border-border/40 hover:border-primary/50 hover:opacity-80 transition-all duration-200"
+                style={{ backgroundColor: cardBg }}
               >
-                <span className="line-clamp-1">{slot.recipe.title}</span>
+                <span className="line-clamp-2 leading-snug">{slot.recipe.title}</span>
               </button>
             </DialogTrigger>
             <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRemove(slot.id); }}
