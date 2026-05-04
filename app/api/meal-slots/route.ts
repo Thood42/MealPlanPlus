@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
       include: {
         recipe: {
           include: {
-            ingredients: { select: { id: true, name: true, quantityTotal: true, quantityPortion: true, unit: true } },
+            ingredients: { select: { id: true, name: true, quantityTotal: true, quantityPortion: true, unit: true, shoppingCartAlias: true } },
           },
         },
       },
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
       include: {
         recipe: {
           include: {
-            ingredients: { select: { id: true, name: true, quantityTotal: true, quantityPortion: true, unit: true } },
+            ingredients: { select: { id: true, name: true, quantityTotal: true, quantityPortion: true, unit: true, shoppingCartAlias: true } },
           },
         },
       },

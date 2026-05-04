@@ -9,10 +9,16 @@ import Link from 'next/link';
 import { format, startOfWeek, addDays } from 'date-fns';
 import { quantityToFraction } from '@/lib/ingredient-parser';
 
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+
 interface AggregatedIngredient {
   name: string;
+  originalNames: string[];
   quantity: number | null;
   unit: string | null;
+  ids: string[];
+  shoppingCartAlias: string | null;
 }
 
 interface RecipeGroup {
@@ -32,6 +38,17 @@ export default function ShoppingListPage() {
   const [copied, setCopied] = useState(false);
   const [viewMode, setViewMode] = useState<'aggregated' | 'recipe'>('aggregated');
   const [filterMode, setFilterMode] = useState<'all' | 'unchecked' | 'checked'>('all');
+  const [multipliers, setMultipliers] = useState<Record<string, number>>({});
+  const [contextMenu, setContextMenu] = useState<{ x: number, y: number, ing: AggregatedIngredient } | null>(null);
+  const [editingAlias, setEditingAlias] = useState<{ ing: AggregatedIngredient, value: string } | null>(null);
+  const [multiplierPrompt, setMultiplierPrompt] = useState<AggregatedIngredient | null>(null);
+  const [multiplierValue, setMultiplierValue] = useState('1');
+
+  useEffect(() => {
+    const closeMenu = () => setContextMenu(null);
+    document.addEventListener('click', closeMenu);
+    return () => document.removeEventListener('click', closeMenu);
+  }, []);
 
   useEffect(() => {
     const fetchList = async () => {
@@ -57,7 +74,8 @@ export default function ShoppingListPage() {
           group.count++;
 
           for (const ing of slot.recipe.ingredients) {
-            const key = `${ing.name.toLowerCase()}::${ing.unit || ''}`;
+            const displayName = ing.shoppingCartAlias || ing.name;
+            const key = `${displayName.toLowerCase()}::${ing.unit || ''}`;
             const qty = ing.quantityTotal;
             
             // Global aggregation
@@ -66,8 +84,19 @@ export default function ShoppingListPage() {
               if (existing.quantity !== null && qty !== null) {
                 existing.quantity += qty;
               }
+              if (!existing.ids.includes(ing.id)) {
+                existing.ids.push(ing.id);
+                existing.originalNames.push(ing.name);
+              }
             } else {
-              map.set(key, { name: ing.name, quantity: qty, unit: ing.unit });
+              map.set(key, { 
+                name: displayName, 
+                originalNames: [ing.name],
+                quantity: qty, 
+                unit: ing.unit,
+                ids: [ing.id],
+                shoppingCartAlias: ing.shoppingCartAlias || null
+              });
             }
 
             // Recipe group aggregation
@@ -76,8 +105,19 @@ export default function ShoppingListPage() {
               if (gExisting.quantity !== null && qty !== null) {
                 gExisting.quantity += qty;
               }
+              if (!gExisting.ids.includes(ing.id)) {
+                gExisting.ids.push(ing.id);
+                gExisting.originalNames.push(ing.name);
+              }
             } else {
-              group.ingredients.set(key, { name: ing.name, quantity: qty, unit: ing.unit });
+              group.ingredients.set(key, { 
+                name: displayName, 
+                originalNames: [ing.name],
+                quantity: qty, 
+                unit: ing.unit,
+                ids: [ing.id],
+                shoppingCartAlias: ing.shoppingCartAlias || null
+              });
             }
           }
         }
@@ -132,24 +172,60 @@ export default function ShoppingListPage() {
     ingredients: g.ingredients.filter(filterIngredient)
   })).filter(g => g.ingredients.length > 0);
 
-  const IngredientItem = ({ ing, isLast }: { ing: AggregatedIngredient, isLast: boolean }) => (
-    <button onClick={() => toggle(ing.name)}
-      className={`flex items-center gap-3 w-full text-left py-2.5 px-2 rounded-lg transition-all
-        ${checked.has(ing.name) ? 'opacity-50' : 'hover:bg-accent/50'}
-        ${!isLast ? 'border-b border-border/20' : ''}`}>
-      <div className={`h-5 w-5 rounded border-2 flex items-center justify-center shrink-0 transition-colors
-        ${checked.has(ing.name) ? 'bg-primary border-primary' : 'border-border'}`}>
-        {checked.has(ing.name) && <Check className="h-3 w-3 text-primary-foreground" />}
-      </div>
-      <span className={`flex-1 ${checked.has(ing.name) ? 'line-through' : ''}`}>
-        {ing.quantity !== null && (
-          <span className="font-semibold">{quantityToFraction(ing.quantity)} </span>
-        )}
-        {ing.unit && <span>{ing.unit} </span>}
-        {ing.name}
-      </span>
-    </button>
-  );
+  const saveAlias = async () => {
+    if (!editingAlias) return;
+    try {
+      await Promise.all(editingAlias.ing.ids.map(id => 
+        fetch(`/MealPlanPlus/api/ingredients/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ shoppingCartAlias: editingAlias.value.trim() })
+        })
+      ));
+      setWeekStart(new Date(weekStart)); // trigger refetch
+      setEditingAlias(null);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const saveMultiplier = () => {
+    if (!multiplierPrompt) return;
+    const val = parseFloat(multiplierValue);
+    if (!isNaN(val) && val > 0) {
+      setMultipliers(prev => ({ ...prev, [multiplierPrompt.name]: val }));
+    }
+    setMultiplierPrompt(null);
+  };
+
+  const IngredientItem = ({ ing, isLast }: { ing: AggregatedIngredient, isLast: boolean }) => {
+    const mult = multipliers[ing.name] || 1;
+    const displayQty = ing.quantity !== null ? ing.quantity * mult : null;
+    return (
+      <button 
+        onClick={() => toggle(ing.name)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setContextMenu({ x: e.clientX, y: e.clientY, ing });
+        }}
+        className={`flex items-center gap-3 w-full text-left py-2.5 px-2 rounded-lg transition-all
+          ${checked.has(ing.name) ? 'opacity-50' : 'hover:bg-accent/50'}
+          ${!isLast ? 'border-b border-border/20' : ''}`}>
+        <div className={`h-5 w-5 rounded border-2 flex items-center justify-center shrink-0 transition-colors
+          ${checked.has(ing.name) ? 'bg-primary border-primary' : 'border-border'}`}>
+          {checked.has(ing.name) && <Check className="h-3 w-3 text-primary-foreground" />}
+        </div>
+        <span className={`flex-1 ${checked.has(ing.name) ? 'line-through' : ''}`}>
+          {displayQty !== null && (
+            <span className="font-semibold">{quantityToFraction(displayQty)} </span>
+          )}
+          {ing.unit && <span>{ing.unit} </span>}
+          {ing.name}
+          {mult !== 1 && <span className="text-xs text-primary ml-2 bg-primary/10 px-1.5 py-0.5 rounded font-medium">x{mult}</span>}
+        </span>
+      </button>
+    );
+  };
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 pb-20">
@@ -265,6 +341,86 @@ export default function ShoppingListPage() {
           )}
         </CardContent>
       </Card>
+
+      {contextMenu && (
+        <div 
+          className="fixed z-50 bg-card border border-border shadow-lg rounded-md py-1 min-w-[160px]"
+          style={{ top: contextMenu.y, left: contextMenu.x }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button 
+            className="w-full text-left px-4 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+            onClick={() => {
+              setEditingAlias({ ing: contextMenu.ing, value: contextMenu.ing.shoppingCartAlias || contextMenu.ing.name });
+              setContextMenu(null);
+            }}
+          >
+            Edit Display Name
+          </button>
+          <button 
+            className="w-full text-left px-4 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+            onClick={() => {
+              setMultiplierPrompt(contextMenu.ing);
+              setMultiplierValue((multipliers[contextMenu.ing.name] || 1).toString());
+              setContextMenu(null);
+            }}
+          >
+            Multiply Amount
+          </button>
+        </div>
+      )}
+
+      <Dialog open={!!editingAlias} onOpenChange={(open) => !open && setEditingAlias(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Shopping Cart Name</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <label className="text-sm font-medium mb-1 block">Alias Name</label>
+            <Input 
+              value={editingAlias?.value || ''} 
+              onChange={(e) => setEditingAlias(prev => prev ? { ...prev, value: e.target.value } : null)}
+              placeholder="e.g. Flour"
+              autoFocus
+            />
+            <p className="text-xs text-muted-foreground mt-2">
+              This updates the underlying recipe ingredient to use this name on shopping lists.
+              Clear the field to revert to the original name ({editingAlias?.ing.originalNames?.[0]}).
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingAlias(null)}>Cancel</Button>
+            <Button onClick={saveAlias}>Save Changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!multiplierPrompt} onOpenChange={(open) => !open && setMultiplierPrompt(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Multiply Amount</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <label className="text-sm font-medium mb-1 block">Multiplier</label>
+            <Input 
+              type="number"
+              step="0.1"
+              min="0.1"
+              value={multiplierValue} 
+              onChange={(e) => setMultiplierValue(e.target.value)}
+              placeholder="1"
+              autoFocus
+            />
+            <p className="text-xs text-muted-foreground mt-2">
+              Multiply the amount for this ingredient. (e.g. 2 for double)
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMultiplierPrompt(null)}>Cancel</Button>
+            <Button onClick={saveMultiplier}>Apply Multiplier</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

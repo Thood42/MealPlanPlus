@@ -230,7 +230,7 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => {
                     e.preventDefault();
-                    const indexStr = e.dataTransfer.getData('text/plain');
+                    const indexStr = e.dataTransfer.getData('application/x-ingredient-index');
                     if (indexStr !== '') {
                       updateIngredient(parseInt(indexStr, 10), 'group', group);
                     }
@@ -262,7 +262,7 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
                 key={i} 
                 className="flex gap-2 items-center p-2 border rounded-lg bg-background hover:border-primary/30 transition-colors"
                 draggable
-                onDragStart={(e) => e.dataTransfer.setData('text/plain', i.toString())}
+                onDragStart={(e) => e.dataTransfer.setData('application/x-ingredient-index', i.toString())}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   setContextMenu({ x: e.pageX, y: e.pageY, index: i });

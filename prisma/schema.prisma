@@ -36,6 +36,7 @@ model Ingredient {
   unit            String? // "cups"
   notes           String? // "sifted"
   group           String? // "Sauce" or "Marinade"
+  shoppingCartAlias String?
 }
 
 model MealSlot {

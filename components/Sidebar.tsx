@@ -46,6 +46,13 @@ export function Sidebar() {
     }
   };
 
+  const activePath = navItems.reduce((acc, curr) => {
+    if ((pathname === curr.href || pathname.startsWith(curr.href + '/')) && curr.href.length > acc.length) {
+      return curr.href;
+    }
+    return acc;
+  }, '/');
+
   return (
     <aside className="fixed left-0 top-0 h-screen w-64 bg-card/50 backdrop-blur-xl border-r border-border/50 flex flex-col z-40">
       <div className="p-6 flex items-center gap-3">
@@ -59,7 +66,7 @@ export function Sidebar() {
       </div>
       <nav className="flex-1 px-3 space-y-1">
         {navItems.map((item) => {
-          const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+          const isActive = activePath === item.href;
           return (
             <Link key={item.href} href={item.href}
               className={cn(
