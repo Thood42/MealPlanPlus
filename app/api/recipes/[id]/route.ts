@@ -57,8 +57,9 @@ export async function PUT(
         .map((raw: any) => {
           const text = typeof raw === 'string' ? raw : raw.rawText;
           const group = typeof raw === 'string' ? null : (raw.group || null);
+          const isAutoAdded = typeof raw === 'string' ? true : (raw.isAutoAdded !== false);
           const parsed = parseIngredientString(text, parsedServings);
-          return { ...parsed, group };
+          return { ...parsed, group, isAutoAdded };
         });
 
       ingredientData = {
@@ -71,6 +72,7 @@ export async function PUT(
           unit: ing.unit,
           notes: ing.notes,
           group: ing.group,
+          isAutoAdded: ing.isAutoAdded ?? true,
         })),
       };
     }

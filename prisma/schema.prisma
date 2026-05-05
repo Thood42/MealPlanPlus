@@ -37,6 +37,7 @@ model Ingredient {
   notes           String? // "sifted"
   group           String? // "Sauce" or "Marinade"
   shoppingCartAlias String?
+  isAutoAdded     Boolean @default(true)
 }
 
 model MealSlot {

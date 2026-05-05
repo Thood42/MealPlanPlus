@@ -48,8 +48,9 @@ export async function POST(request: NextRequest) {
     const parsedIngredients = (rawIngredients || []).map((raw: any) => {
       const text = typeof raw === 'string' ? raw : raw.rawText;
       const group = typeof raw === 'string' ? null : (raw.group || null);
+      const isAutoAdded = typeof raw === 'string' ? true : (raw.isAutoAdded !== false);
       const parsed = parseIngredientString(text, servingsCount || null);
-      return { ...parsed, group };
+      return { ...parsed, group, isAutoAdded };
     });
 
     // Create recipe with ingredients and tags
@@ -71,6 +72,7 @@ export async function POST(request: NextRequest) {
             unit: ing.unit,
             notes: ing.notes,
             group: ing.group,
+            isAutoAdded: ing.isAutoAdded ?? true,
           })),
         },
         tags: tagNames && tagNames.length > 0 ? {

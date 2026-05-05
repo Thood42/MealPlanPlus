@@ -74,6 +74,8 @@ export default function ShoppingListPage() {
           group.count++;
 
           for (const ing of slot.recipe.ingredients) {
+            if (ing.isAutoAdded === false) continue;
+            
             const displayName = ing.shoppingCartAlias || ing.name;
             const key = `${displayName.toLowerCase()}::${ing.unit || ''}`;
             const qty = ing.quantityTotal;

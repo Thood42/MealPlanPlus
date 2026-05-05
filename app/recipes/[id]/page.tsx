@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog';
-import { ArrowLeft, ExternalLink, Users, UtensilsCrossed, Pencil, Trash2, Copy, Loader2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Users, UtensilsCrossed, Pencil, Trash2, Copy, Loader2, ShoppingCart } from 'lucide-react';
 import Link from 'next/link';
 import { quantityToFraction } from '@/lib/ingredient-parser';
 import { MarkdownViewer } from '@/components/ui/markdown-viewer';
@@ -28,6 +28,7 @@ interface Recipe {
     id: string; rawText: string; name: string;
     quantityTotal: number | null; quantityPortion: number | null;
     unit: string | null; notes: string | null; group: string | null;
+    isAutoAdded: boolean;
   }[];
 }
 
@@ -191,6 +192,11 @@ export default function RecipeDetailPage({ params }: { params: { id: string } })
                         {ing.quantityPortion !== null && recipe.servingsCount && (
                           <span className="text-xs text-muted-foreground ml-2">
                             (per serving: {quantityToFraction(ing.quantityPortion)} {ing.unit || ''})
+                          </span>
+                        )}
+                        {!ing.isAutoAdded && (
+                          <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground ml-3 bg-muted px-1.5 py-0.5 rounded border border-border/50">
+                            <ShoppingCart className="h-2.5 w-2.5" /> Excluded from shopping list
                           </span>
                         )}
                       </div>

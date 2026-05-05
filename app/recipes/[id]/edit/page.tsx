@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Plus, X, Loader2, Save, GripVertical, Check, Maximize2 } from 'lucide-react';
+import { ArrowLeft, Plus, X, Loader2, Save, GripVertical, Check, Maximize2, ShoppingCart } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/components/ui/toast';
 import { MarkdownEditor } from '@/components/ui/markdown-editor';
@@ -22,7 +22,7 @@ interface RecipeData {
   servingsRaw: string | null;
   servingsCount: number | null;
   notes: string | null;
-  ingredients: { id: string; rawText: string; name: string; group: string | null }[];
+  ingredients: { id: string; rawText: string; name: string; group: string | null; isAutoAdded: boolean }[];
   tags: { id: string; name: string }[];
 }
 
@@ -36,7 +36,7 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
     title: '', sourceUrl: '', description: '', imageUrl: '',
     servingsRaw: '', servingsCount: '', notes: '',
   });
-  const [ingredients, setIngredients] = useState<{ rawText: string, group: string }>([{ rawText: '', group: '' }]);
+  const [ingredients, setIngredients] = useState<{ rawText: string, group: string, isAutoAdded: boolean }>([{ rawText: '', group: '', isAutoAdded: true }]);
   const [tagInput, setTagInput] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [groupInput, setGroupInput] = useState('');
@@ -67,8 +67,8 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
         });
         setIngredients(
           data.ingredients.length > 0
-            ? data.ingredients.map((i) => ({ rawText: i.rawText, group: i.group || '' }))
-            : [{ rawText: '', group: '' }]
+            ? data.ingredients.map((i) => ({ rawText: i.rawText, group: i.group || '', isAutoAdded: i.isAutoAdded ?? true }))
+            : [{ rawText: '', group: '', isAutoAdded: true }]
         );
         const uniqueGroups = Array.from(new Set(data.ingredients.map(i => i.group).filter(Boolean))) as string[];
         setGroups(uniqueGroups);
@@ -82,10 +82,10 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
     fetchRecipe();
   }, [params.id]);
 
-  const addIngredient = () => setIngredients([...ingredients, { rawText: '', group: '' }]);
+  const addIngredient = () => setIngredients([...ingredients, { rawText: '', group: '', isAutoAdded: true }]);
   const removeIngredient = (i: number) => setIngredients(ingredients.filter((_, idx) => idx !== i));
-  const updateIngredient = (i: number, field: 'rawText' | 'group', val: string) => {
-    const updated = [...ingredients]; updated[i][field] = val; setIngredients(updated);
+  const updateIngredient = (i: number, field: 'rawText' | 'group' | 'isAutoAdded', val: any) => {
+    const updated = [...ingredients]; (updated[i] as any)[field] = val; setIngredients(updated);
   };
   const addTag = () => {
     const t = tagInput.trim();
@@ -260,7 +260,7 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
             {ingredients.map((ing, i) => (
               <div 
                 key={i} 
-                className="flex gap-2 items-center p-2 border rounded-lg bg-background hover:border-primary/30 transition-colors"
+                className={`flex gap-2 items-center p-2 border rounded-lg bg-background hover:border-primary/30 transition-colors ${!ing.isAutoAdded ? 'opacity-60 bg-muted/20' : ''}`}
                 draggable={focusedIndex !== i}
                 onDragStart={(e) => e.dataTransfer.setData('application/x-ingredient-index', i.toString())}
                 onContextMenu={(e) => {
@@ -273,7 +273,12 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
                    <Input value={ing.rawText} onChange={(e) => updateIngredient(i, 'rawText', e.target.value)}
                     onFocus={() => setFocusedIndex(i)}
                     onBlur={() => setFocusedIndex(null)}
-                    placeholder="e.g. 2½ cups flour" className="border-none shadow-none focus-visible:ring-0 px-0" />
+                    placeholder="e.g. 2½ cups flour" className={`border-none shadow-none focus-visible:ring-0 px-0 ${!ing.isAutoAdded ? 'text-muted-foreground' : ''}`} />
+                  {!ing.isAutoAdded && (
+                    <Badge variant="outline" className="shrink-0 text-[10px] py-0 h-5 border-dashed">
+                      No Shopping List
+                    </Badge>
+                  )}
                   {ing.group && (
                     <Badge variant="secondary" className="shrink-0 flex items-center gap-1">
                       {ing.group}
@@ -350,7 +355,24 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
           className="absolute z-50 bg-popover text-popover-foreground rounded-md border shadow-md min-w-[150px] p-1"
           style={{ top: contextMenu.y, left: contextMenu.x }}
         >
-          <div className="px-2 py-1.5 text-sm font-semibold text-muted-foreground">Assign to Group</div>
+          <div className="px-2 py-1.5 text-sm font-semibold text-muted-foreground border-b border-border/50 mb-1">Ingredient Options</div>
+          <button
+            type="button"
+            className="w-full text-left px-2 py-1.5 text-sm hover:bg-muted rounded-sm flex items-center justify-between"
+            onClick={(e) => {
+              e.stopPropagation();
+              updateIngredient(contextMenu.index, 'isAutoAdded', !ingredients[contextMenu.index].isAutoAdded);
+              setContextMenu(null);
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <ShoppingCart className={`h-3.5 w-3.5 ${ingredients[contextMenu.index].isAutoAdded ? 'text-primary' : 'text-muted-foreground'}`} />
+              <span>Add to Shopping List</span>
+            </div>
+            {ingredients[contextMenu.index].isAutoAdded && <Check className="h-3 w-3" />}
+          </button>
+          
+          <div className="px-2 py-1.5 text-sm font-semibold text-muted-foreground border-t border-border/50 mt-1 mb-1">Assign to Group</div>
           {groups.length === 0 ? (
             <div className="px-2 py-1.5 text-sm italic text-muted-foreground">No groups created</div>
           ) : (
