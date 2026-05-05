@@ -83,8 +83,8 @@ export default function ShoppingListPage() {
             // Global aggregation
             const existing = map.get(key);
             if (existing) {
-              if (existing.quantity !== null && qty !== null) {
-                existing.quantity += qty;
+              if (qty !== null) {
+                existing.quantity = (existing.quantity || 0) + qty;
               }
               if (!existing.ids.includes(ing.id)) {
                 existing.ids.push(ing.id);
@@ -104,8 +104,8 @@ export default function ShoppingListPage() {
             // Recipe group aggregation
             const gExisting = group.ingredients.get(key);
             if (gExisting) {
-              if (gExisting.quantity !== null && qty !== null) {
-                gExisting.quantity += qty;
+              if (qty !== null) {
+                gExisting.quantity = (gExisting.quantity || 0) + qty;
               }
               if (!gExisting.ids.includes(ing.id)) {
                 gExisting.ids.push(ing.id);
@@ -231,7 +231,29 @@ export default function ShoppingListPage() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 pb-20">
-      <div className="flex flex-col gap-1 mb-2">
+      <style jsx global>{`
+        @media print {
+          .no-print, button, nav, .flex-row.items-start, .flex.gap-2, select, .flex.bg-muted {
+            display: none !important;
+          }
+          .max-w-3xl {
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+          .Card {
+            border: none !important;
+            box-shadow: none !important;
+          }
+          body {
+            background: white !important;
+          }
+          .line-through {
+            display: none !important;
+          }
+        }
+      `}</style>
+      <div className="flex flex-col gap-1 mb-2 no-print">
         <div className="flex items-center gap-3">
           <Link href="/">
             <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground -ml-2">

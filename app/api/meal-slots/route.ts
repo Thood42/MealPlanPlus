@@ -59,6 +59,32 @@ export async function POST(request: NextRequest) {
   }
 }
 
+// PATCH /api/meal-slots — update (move) a meal slot
+export async function PATCH(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { id, date, mealType } = body;
+    if (!id || !date || !mealType) {
+      return NextResponse.json({ error: 'id, date, and mealType are required' }, { status: 400 });
+    }
+    const slot = await prisma.mealSlot.update({
+      where: { id },
+      data: { date: new Date(`${date}T12:00:00.000Z`), mealType },
+      include: {
+        recipe: {
+          include: {
+            ingredients: { select: { id: true, name: true, quantityTotal: true, quantityPortion: true, unit: true, shoppingCartAlias: true, isAutoAdded: true } },
+          },
+        },
+      },
+    });
+    return NextResponse.json(slot);
+  } catch (error) {
+    console.error('Failed to update meal slot:', error);
+    return NextResponse.json({ error: 'Failed to update meal slot' }, { status: 500 });
+  }
+}
+
 // DELETE /api/meal-slots?id=...
 export async function DELETE(request: NextRequest) {
   try {

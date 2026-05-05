@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { title, sourceUrl, description, imageUrl, servingsRaw, servingsCount,
-      ingredients: rawIngredients, tags: tagNames, notes } = body;
+      ingredients: rawIngredients, tags: tagNames, notes, groups } = body;
 
     if (!title) {
       return NextResponse.json({ error: 'Title is required' }, { status: 400 });
@@ -63,6 +63,7 @@ export async function POST(request: NextRequest) {
         servingsRaw: servingsRaw || null,
         servingsCount: servingsCount ? parseInt(servingsCount, 10) || null : null,
         notes: notes || null,
+        groups: groups || (Array.from(new Set(parsedIngredients.map((i: any) => i.group).filter(Boolean))) as string[]),
         ingredients: {
           create: parsedIngredients.map((ing: any) => ({
             rawText: ing.rawText,

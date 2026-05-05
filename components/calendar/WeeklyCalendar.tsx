@@ -54,18 +54,40 @@ export function WeeklyCalendar({ sidePanel }: WeeklyCalendarProps) {
     setActiveDrag(null);
     const { active, over } = event;
     if (!over) return;
-    const recipeId = active.id as string;
+
     const [dateStr, mealType] = (over.id as string).split('::');
     if (!dateStr || !mealType) return;
 
-    try {
-      const res = await fetch('/MealPlanPlus/api/meal-slots', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: dateStr, mealType, recipeId }),
-      });
-      if (res.ok) { const slot = await res.json(); addMealSlot(slot); }
-    } catch (err) { console.error('Failed to create meal slot:', err); }
+    const activeId = active.id as string;
+
+    if (activeId.startsWith('slot::')) {
+      // Moving an existing slot
+      const [_, slotId] = activeId.split('::');
+      try {
+        const res = await fetch('/MealPlanPlus/api/meal-slots', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: slotId, date: dateStr, mealType }),
+        });
+        if (res.ok) {
+          const updatedSlot = await res.json();
+          // Remove old, add new
+          removeMealSlot(slotId);
+          addMealSlot(updatedSlot);
+        }
+      } catch (err) { console.error('Failed to move meal slot:', err); }
+    } else {
+      // Adding a new recipe from sidebar
+      const recipeId = activeId;
+      try {
+        const res = await fetch('/MealPlanPlus/api/meal-slots', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ date: dateStr, mealType, recipeId }),
+        });
+        if (res.ok) { const slot = await res.json(); addMealSlot(slot); }
+      } catch (err) { console.error('Failed to create meal slot:', err); }
+    }
   };
 
   const handleRemoveSlot = async (slotId: string) => {
@@ -135,8 +157,8 @@ function DroppableSlot({ id, mealType, slots, onRemove, isToday }: {
     const parts = baseRgb.split(',').map(Number);
     const amount = isToday ? (isDark ? 40 : -40) : 0;
     const adjusted = parts.map(c => Math.min(255, Math.max(0, c + amount))).join(', ');
-    const opacity = isToday ? 0.12 : 0.08;
-    const borderOpacity = isToday ? 0.25 : 0.15;
+    const opacity = isToday ? 0.2 : 0.12;
+    const borderOpacity = isToday ? 0.4 : 0.25;
 
     return {
       bg: `rgba(${adjusted}, ${opacity})`,
@@ -147,7 +169,7 @@ function DroppableSlot({ id, mealType, slots, onRemove, isToday }: {
 
   const colors = getColors();
   const cardBg = isToday 
-    ? (isDark ? 'rgba(60, 64, 76, 0.95)' : 'rgba(215, 215, 215, 0.95)')
+    ? (isDark ? 'rgba(60, 64, 76, 0.95)' : 'rgba(235, 235, 235, 0.98)')
     : undefined;
 
   return (
@@ -170,59 +192,76 @@ function DroppableSlot({ id, mealType, slots, onRemove, isToday }: {
         {MEAL_TYPE_LABELS[mealType]}
       </div>
       {slots.map((slot) => (
-        <Dialog key={slot.id}>
-          <div className="group relative mb-0.5">
-            <DialogTrigger asChild>
-              <button 
-                title={slot.recipe.title}
-                className="w-full text-left shadow-md backdrop-blur-md rounded-lg p-2 text-[11px] font-medium border border-border/40 hover:border-primary/50 hover:opacity-80 transition-all duration-200"
-                style={{ backgroundColor: cardBg }}
-              >
-                <span className="line-clamp-2 leading-snug">{slot.recipe.title}</span>
-              </button>
-            </DialogTrigger>
-            <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRemove(slot.id); }}
-              className="absolute -top-1 -right-1 z-10 h-4 w-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-              <X className="h-2.5 w-2.5" />
-            </button>
-          </div>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="flex justify-between items-start pr-6">
-                {slot.recipe.title}
-              </DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4">
-              {slot.recipe.imageUrl && (
-                <div className="w-full h-48 rounded-md overflow-hidden relative">
-                  <img src={slot.recipe.imageUrl} alt={slot.recipe.title} className="object-cover w-full h-full" />
-                </div>
-              )}
-              {slot.recipe.ingredients && slot.recipe.ingredients.length > 0 && (
-                <div>
-                  <h4 className="font-medium text-sm mb-2">Ingredients</h4>
-                  <ul className="text-sm text-muted-foreground space-y-1 max-h-48 overflow-y-auto">
-                    {slot.recipe.ingredients.map(ing => (
-                      <li key={ing.id}>
-                        • {ing.quantityTotal !== null ? `${quantityToFraction(ing.quantityTotal)} ` : ''}{ing.unit ? `${ing.unit} ` : ''}{ing.name}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <div className="pt-2 flex justify-end">
-                <Button asChild variant="default" size="sm">
-                  <Link href={`/recipes/${slot.recipe.id}`} target="_blank">
-                    <ExternalLink className="h-4 w-4 mr-2" />
-                    Open Full Recipe
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
+        <DraggableSlotMeal key={slot.id} slot={slot} onRemove={onRemove} cardBg={cardBg} />
       ))}
     </div>
+  );
+}
+
+function DraggableSlotMeal({ slot, onRemove, cardBg }: { slot: MealSlot; onRemove: (id: string) => void; cardBg?: string }) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: `slot::${slot.id}::${slot.recipe.id}`,
+  });
+  const style = transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined;
+
+  return (
+    <Dialog>
+      <div 
+        ref={setNodeRef} 
+        style={style} 
+        className={cn('group relative mb-0.5', isDragging && 'opacity-50 z-50')}
+      >
+        <DialogTrigger asChild>
+          <button 
+            {...listeners} 
+            {...attributes}
+            title={slot.recipe.title}
+            className="w-full text-left shadow-md backdrop-blur-md rounded-lg p-2 text-[11px] font-medium border border-border/40 hover:border-primary/50 hover:opacity-80 transition-all duration-200 cursor-grab active:cursor-grabbing"
+            style={{ backgroundColor: cardBg }}
+          >
+            <span className="line-clamp-2 leading-snug">{slot.recipe.title}</span>
+          </button>
+        </DialogTrigger>
+        <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRemove(slot.id); }}
+          className="absolute -top-1 -right-1 z-10 h-4 w-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+          <X className="h-2.5 w-2.5" />
+        </button>
+      </div>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex justify-between items-start pr-6">
+            {slot.recipe.title}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          {slot.recipe.imageUrl && (
+            <div className="w-full h-48 rounded-md overflow-hidden relative">
+              <img src={slot.recipe.imageUrl} alt={slot.recipe.title} className="object-cover w-full h-full" />
+            </div>
+          )}
+          {slot.recipe.ingredients && slot.recipe.ingredients.length > 0 && (
+            <div>
+              <h4 className="font-medium text-sm mb-2">Ingredients</h4>
+              <ul className="text-sm text-muted-foreground space-y-1 max-h-48 overflow-y-auto">
+                {slot.recipe.ingredients.map(ing => (
+                  <li key={ing.id}>
+                    • {ing.quantityTotal !== null ? `${quantityToFraction(ing.quantityTotal)} ` : ''}{ing.unit ? `${ing.unit} ` : ''}{ing.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="pt-2 flex justify-end">
+            <Button asChild variant="default" size="sm">
+              <Link href={`/recipes/${slot.recipe.id}`} target="_blank">
+                <ExternalLink className="h-4 w-4 mr-2" />
+                Open Full Recipe
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -36,7 +36,9 @@ export default function DashboardPage() {
         const activeIngredients = new Set();
         slots.forEach((slot: any) => {
           slot.recipe?.ingredients?.forEach((ing: any) => {
-            activeIngredients.add(ing.id);
+            if (ing.isAutoAdded !== false) {
+              activeIngredients.add(ing.id);
+            }
           });
         });
 
@@ -105,20 +107,49 @@ export default function DashboardPage() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {recentRecipes.map((recipe) => (
-                  <Link key={recipe.id} href={`/recipes/${recipe.id}`}
-                    className="flex items-center gap-3 p-3 rounded-xl border border-border/50 hover:border-primary/30 hover:bg-accent/30 transition-all group">
-                    {recipe.imageUrl ? (
-                      <div className="relative h-14 w-14 rounded-lg overflow-hidden shrink-0">
-                        <img src={recipe.imageUrl} alt={recipe.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                  <div key={recipe.id} className="relative group">
+                    <Link href={`/recipes/${recipe.id}`}
+                      className="flex items-center gap-3 p-3 rounded-xl border border-border/50 hover:border-primary/30 hover:bg-accent/30 transition-all">
+                      {recipe.imageUrl ? (
+                        <div className="relative h-14 w-14 rounded-lg overflow-hidden shrink-0">
+                          <img src={recipe.imageUrl} alt={recipe.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                        </div>
+                      ) : (
+                        <div className="h-14 w-14 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">🍽️</div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm truncate group-hover:text-primary transition-colors">{recipe.title}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{format(new Date(recipe.createdAt), 'MMM d, yyyy')}</p>
                       </div>
-                    ) : (
-                      <div className="h-14 w-14 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">🍽️</div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm truncate group-hover:text-primary transition-colors">{recipe.title}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">{format(new Date(recipe.createdAt), 'MMM d, yyyy')}</p>
-                    </div>
-                  </Link>
+                    </Link>
+                    <Button 
+                      variant="outline" 
+                      size="icon" 
+                      className="absolute top-2 right-2 h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 backdrop-blur-sm"
+                      onClick={async (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        try {
+                          const res = await fetch('/MealPlanPlus/api/meal-slots', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ 
+                              date: format(new Date(), 'yyyy-MM-dd'), 
+                              mealType: 'DINNER', 
+                              recipeId: recipe.id 
+                            }),
+                          });
+                          if (res.ok) {
+                            fetchData(); // Refresh stats
+                            alert(`Added "${recipe.title}" to today's dinner!`);
+                          }
+                        } catch (err) { console.error(err); }
+                      }}
+                      title="Add to today's dinner"
+                    >
+                      <Plus className="h-3.5 w-3.5 text-primary" />
+                    </Button>
+                  </div>
                 ))}
               </div>
             )}
