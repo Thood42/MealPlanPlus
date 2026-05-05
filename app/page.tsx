@@ -122,33 +122,6 @@ export default function DashboardPage() {
                         <p className="text-xs text-muted-foreground mt-0.5">{format(new Date(recipe.createdAt), 'MMM d, yyyy')}</p>
                       </div>
                     </Link>
-                    <Button 
-                      variant="outline" 
-                      size="icon" 
-                      className="absolute top-2 right-2 h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 backdrop-blur-sm"
-                      onClick={async (e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        try {
-                          const res = await fetch('/MealPlanPlus/api/meal-slots', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ 
-                              date: format(new Date(), 'yyyy-MM-dd'), 
-                              mealType: 'DINNER', 
-                              recipeId: recipe.id 
-                            }),
-                          });
-                          if (res.ok) {
-                            fetchData(); // Refresh stats
-                            alert(`Added "${recipe.title}" to today's dinner!`);
-                          }
-                        } catch (err) { console.error(err); }
-                      }}
-                      title="Add to today's dinner"
-                    >
-                      <Plus className="h-3.5 w-3.5 text-primary" />
-                    </Button>
                   </div>
                 ))}
               </div>

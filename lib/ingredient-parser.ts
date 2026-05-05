@@ -182,9 +182,17 @@ function extractQuantity(text: string): { value: number; rest: string } | null {
     }
   }
 
+  // Check for decimal (e.g. "0.5", "2.5")
+  const decMatch = text.match(/^(\d+\.\d+)\s*/);
+  if (decMatch) {
+    return { value: parseFloat(decMatch[1]), rest: text.slice(decMatch[0].length) };
+  }
+
   // Check for leading whole number
   const wholeMatch = text.match(/^(\d+)\s*/);
   if (wholeMatch) {
+    let value = 0;
+    let matched = '';
     const afterWholeRaw = text.slice(wholeMatch[0].length);
 
     // Check for unicode fraction immediately after whole number (e.g. "2½")
@@ -197,11 +205,9 @@ function extractQuantity(text: string): { value: number; rest: string } | null {
     }
 
     // Check if this whole number is actually the numerator of a fraction (e.g. "1/2")
-    // Look at the raw text after the digits (ignoring trailing spaces from wholeMatch)
     const afterDigits = text.slice(wholeMatch[1].length);
     const directFracMatch = afterDigits.match(/^\s*\/\s*(\d+)\s*/);
     if (directFracMatch) {
-      // This is a standalone fraction like "1/2"
       const num = parseInt(wholeMatch[1], 10);
       const den = parseInt(directFracMatch[1], 10);
       if (den !== 0) {
@@ -224,21 +230,7 @@ function extractQuantity(text: string): { value: number; rest: string } | null {
     }
 
     // Plain whole number
-    value = parseInt(wholeMatch[1], 10);
-    matched = wholeMatch[0];
-  }
-
-  // Check for decimal (e.g. "0.5", "2.5")
-  if (!wholeMatch) {
-    const decMatch = text.match(/^(\d+\.?\d*)\s*/);
-    if (decMatch) {
-      value = parseFloat(decMatch[1]);
-      matched = decMatch[0];
-    }
-  }
-
-  if (matched) {
-    return { value, rest: text.slice(matched.length) };
+    return { value: parseInt(wholeMatch[1], 10), rest: text.slice(wholeMatch[0].length) };
   }
 
   return null;

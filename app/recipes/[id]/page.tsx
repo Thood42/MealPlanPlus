@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog';
-import { ArrowLeft, ExternalLink, Users, UtensilsCrossed, Pencil, Trash2, Copy, Loader2, ShoppingCart } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Users, UtensilsCrossed, Pencil, Trash2, Copy, Loader2, ShoppingCart, X, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { quantityToFraction } from '@/lib/ingredient-parser';
 import { MarkdownViewer } from '@/components/ui/markdown-viewer';
@@ -108,12 +108,12 @@ export default function RecipeDetailPage({ params }: { params: { id: string } })
                 <Users className="h-4 w-4" />
                 <span>{Math.round(recipe.servingsCount * multiplier)} servings</span>
                 <div className="flex items-center gap-1 ml-2 border-l pl-2">
-                  <button onClick={() => setMultiplier(Math.max(0.25, multiplier - 0.25))} className="hover:text-primary transition-colors p-0.5">
+                  <button onClick={() => setMultiplier(prev => parseFloat(Math.max(0.25, prev - 0.25).toFixed(2)))} className="hover:text-primary transition-colors p-0.5">
                     <X className="h-3 w-3 rotate-45" />
                   </button>
                   <span className="text-[10px] font-bold min-w-[2ch] text-center">{multiplier}x</span>
-                  <button onClick={() => setMultiplier(multiplier + 0.25)} className="hover:text-primary transition-colors p-0.5">
-                    <Plus className="h-3 w-3" />
+                  <button onClick={() => setMultiplier(prev => parseFloat((prev + 0.25).toFixed(2)))} className="hover:text-primary transition-colors p-0.5">
+                    <Plus className="h-4 w-4" />
                   </button>
                 </div>
               </div>

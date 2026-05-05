@@ -271,6 +271,7 @@ export function DraggableRecipe({ id, title, imageUrl }: { id: string; title: st
 
   return (
     <div ref={setNodeRef} style={style} {...listeners} {...attributes}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
       className={cn('flex items-center gap-2 p-2 rounded-lg border border-border/50 bg-card/80 cursor-grab text-sm transition-all',
         isDragging && 'opacity-50 scale-95', 'hover:border-primary/30 hover:bg-card')}>
       {imageUrl ? (
