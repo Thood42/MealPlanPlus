@@ -11,8 +11,8 @@ export async function GET(request: NextRequest) {
     const where: Record<string, unknown> = {};
     if (start && end) {
       where.date = {
-        gte: new Date(`${start}T00:00:00.000Z`),
-        lte: new Date(`${end}T23:59:59.999Z`),
+        gte: new Date(`${start}T00:00:00`),
+        lte: new Date(`${end}T23:59:59.999`),
       };
     }
 
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'date, mealType, and recipeId are required' }, { status: 400 });
     }
     const slot = await prisma.mealSlot.create({
-      data: { date: new Date(`${date}T12:00:00.000Z`), mealType, recipeId },
+      data: { date: new Date(`${date}T12:00:00`), mealType, recipeId },
       include: {
         recipe: {
           include: {
@@ -69,7 +69,7 @@ export async function PATCH(request: NextRequest) {
     }
     const slot = await prisma.mealSlot.update({
       where: { id },
-      data: { date: new Date(`${date}T12:00:00.000Z`), mealType },
+      data: { date: new Date(`${date}T12:00:00`), mealType },
       include: {
         recipe: {
           include: {
