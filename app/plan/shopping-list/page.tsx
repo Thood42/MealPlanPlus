@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Printer, Copy, Check, ShoppingCart, ArrowLeft, ChevronLeft, ChevronRight, Trash2, List, BookOpen } from 'lucide-react';
+import { Printer, Copy, Check, ShoppingCart, ArrowLeft, ChevronLeft, ChevronRight, Trash2, List, BookOpen, Search } from 'lucide-react';
 import Link from 'next/link';
 import { format, startOfWeek, addDays } from 'date-fns';
 import { quantityToFraction } from '@/lib/ingredient-parser';
@@ -39,6 +39,7 @@ export default function ShoppingListPage() {
   const [viewMode, setViewMode] = useState<'aggregated' | 'recipe'>('aggregated');
   const [filterMode, setFilterMode] = useState<'all' | 'unchecked' | 'checked'>('all');
   const [multipliers, setMultipliers] = useState<Record<string, number>>({});
+  const [searchQuery, setSearchQuery] = useState('');
   const [contextMenu, setContextMenu] = useState<{ x: number, y: number, ing: AggregatedIngredient } | null>(null);
   const [editingAlias, setEditingAlias] = useState<{ ing: AggregatedIngredient, value: string } | null>(null);
   const [multiplierPrompt, setMultiplierPrompt] = useState<AggregatedIngredient | null>(null);
@@ -83,8 +84,8 @@ export default function ShoppingListPage() {
             // Global aggregation
             const existing = map.get(key);
             if (existing) {
-              if (existing.quantity !== null && qty !== null) {
-                existing.quantity += qty;
+              if (qty !== null) {
+                existing.quantity = (existing.quantity || 0) + qty;
               }
               if (!existing.ids.includes(ing.id)) {
                 existing.ids.push(ing.id);
@@ -104,8 +105,8 @@ export default function ShoppingListPage() {
             // Recipe group aggregation
             const gExisting = group.ingredients.get(key);
             if (gExisting) {
-              if (gExisting.quantity !== null && qty !== null) {
-                gExisting.quantity += qty;
+              if (qty !== null) {
+                gExisting.quantity = (gExisting.quantity || 0) + qty;
               }
               if (!gExisting.ids.includes(ing.id)) {
                 gExisting.ids.push(ing.id);
@@ -165,6 +166,7 @@ export default function ShoppingListPage() {
     if (deletedItems.has(ing.name)) return false;
     if (filterMode === 'checked' && !checked.has(ing.name)) return false;
     if (filterMode === 'unchecked' && checked.has(ing.name)) return false;
+    if (searchQuery && !ing.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
     return true;
   };
 
@@ -231,7 +233,29 @@ export default function ShoppingListPage() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 pb-20">
-      <div className="flex flex-col gap-1 mb-2">
+      <style jsx global>{`
+        @media print {
+          .no-print, button, nav, .flex-row.items-start, .flex.gap-2, select, .flex.bg-muted {
+            display: none !important;
+          }
+          .max-w-3xl {
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+          .Card {
+            border: none !important;
+            box-shadow: none !important;
+          }
+          body {
+            background: white !important;
+          }
+          .line-through {
+            display: none !important;
+          }
+        }
+      `}</style>
+      <div className="flex flex-col gap-1 mb-2 no-print">
         <div className="flex items-center gap-3">
           <Link href="/">
             <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground -ml-2">
@@ -256,9 +280,18 @@ export default function ShoppingListPage() {
           </Button>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+          <div className="relative flex-1 min-w-[200px] no-print">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input 
+              placeholder="Search ingredients..." 
+              className="pl-9 h-9"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
           <select 
-            className="border border-input bg-background rounded-md px-3 py-2 text-sm"
+            className="border border-input bg-background rounded-md px-3 h-9 text-sm no-print"
             value={filterMode}
             onChange={(e) => setFilterMode(e.target.value as any)}
           >

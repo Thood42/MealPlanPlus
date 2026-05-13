@@ -11,8 +11,8 @@ export async function GET(request: NextRequest) {
     const where: Record<string, unknown> = {};
     if (start && end) {
       where.date = {
-        gte: new Date(`${start}T00:00:00.000Z`),
-        lte: new Date(`${end}T23:59:59.999Z`),
+        gte: new Date(`${start}T00:00:00`),
+        lte: new Date(`${end}T23:59:59.999`),
       };
     }
 
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'date, mealType, and recipeId are required' }, { status: 400 });
     }
     const slot = await prisma.mealSlot.create({
-      data: { date: new Date(`${date}T12:00:00.000Z`), mealType, recipeId },
+      data: { date: new Date(`${date}T12:00:00`), mealType, recipeId },
       include: {
         recipe: {
           include: {
@@ -56,6 +56,32 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Failed to create meal slot:', error);
     return NextResponse.json({ error: 'Failed to create meal slot' }, { status: 500 });
+  }
+}
+
+// PATCH /api/meal-slots — update (move) a meal slot
+export async function PATCH(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { id, date, mealType } = body;
+    if (!id || !date || !mealType) {
+      return NextResponse.json({ error: 'id, date, and mealType are required' }, { status: 400 });
+    }
+    const slot = await prisma.mealSlot.update({
+      where: { id },
+      data: { date: new Date(`${date}T12:00:00`), mealType },
+      include: {
+        recipe: {
+          include: {
+            ingredients: { select: { id: true, name: true, quantityTotal: true, quantityPortion: true, unit: true, shoppingCartAlias: true, isAutoAdded: true } },
+          },
+        },
+      },
+    });
+    return NextResponse.json(slot);
+  } catch (error) {
+    console.error('Failed to update meal slot:', error);
+    return NextResponse.json({ error: 'Failed to update meal slot' }, { status: 500 });
   }
 }
 

@@ -12,6 +12,24 @@ import { useToast } from '@/components/ui/toast';
 import { MarkdownEditor } from '@/components/ui/markdown-editor';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { MarkdownViewer } from '@/components/ui/markdown-viewer';
+import { 
+  DndContext, 
+  closestCenter, 
+  KeyboardSensor, 
+  PointerSensor, 
+  useSensor, 
+  useSensors,
+  DragEndEvent
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  horizontalListSortingStrategy,
+  useSortable
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 interface RecipeData {
   id: string;
@@ -24,6 +42,7 @@ interface RecipeData {
   notes: string | null;
   ingredients: { id: string; rawText: string; name: string; group: string | null; isAutoAdded: boolean }[];
   tags: { id: string; name: string }[];
+  groups: string[];
 }
 
 export default function EditRecipePage({ params }: { params: { id: string } }) {
@@ -43,6 +62,17 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
   const [groups, setGroups] = useState<string[]>([]);
   const [contextMenu, setContextMenu] = useState<{ x: number, y: number, index: number } | null>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   useEffect(() => {
     const handleClick = () => setContextMenu(null);
@@ -70,8 +100,7 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
             ? data.ingredients.map((i) => ({ rawText: i.rawText, group: i.group || '', isAutoAdded: i.isAutoAdded ?? true }))
             : [{ rawText: '', group: '', isAutoAdded: true }]
         );
-        const uniqueGroups = Array.from(new Set(data.ingredients.map(i => i.group).filter(Boolean))) as string[];
-        setGroups(uniqueGroups);
+        setGroups(data.groups || []);
         setTags(data.tags.map((t) => t.name));
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load recipe');
@@ -102,6 +131,28 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
     setIngredients(ingredients.map((ing) => (ing.group === group ? { ...ing, group: '' } : ing)));
   };
 
+  const handleDragEndIngredients = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      setIngredients((items) => {
+        const oldIndex = items.findIndex((_, i) => `ing-${i}` === active.id);
+        const newIndex = items.findIndex((_, i) => `ing-${i}` === over.id);
+        return arrayMove(items, oldIndex, newIndex);
+      });
+    }
+  };
+
+  const handleDragEndGroups = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      setGroups((items) => {
+        const oldIndex = items.indexOf(active.id as string);
+        const newIndex = items.indexOf(over.id as string);
+        return arrayMove(items, oldIndex, newIndex);
+      });
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim()) return;
@@ -116,6 +167,7 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
           servingsCount: form.servingsCount ? parseInt(form.servingsCount) : null,
           ingredients: ingredients.filter((i) => i.rawText.trim()),
           tags,
+          groups,
         }),
       });
       if (!res.ok) {
@@ -180,11 +232,47 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Brief description..." />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-sm font-medium text-foreground mb-1.5 block">Image URL</label>
-                <Input value={form.imageUrl}
-                  onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} placeholder="https://..." />
+                <div className="flex gap-2">
+                  <Input value={form.imageUrl}
+                    onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} placeholder="https://..." className="flex-1" />
+                  <input
+                    type="file"
+                    id="image-upload"
+                    className="hidden"
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const formData = new FormData();
+                      formData.append('file', file);
+                      try {
+                        const res = await fetch('/MealPlanPlus/api/upload', {
+                          method: 'POST',
+                          body: formData,
+                        });
+                        if (res.ok) {
+                          const data = await res.json();
+                          setForm({ ...form, imageUrl: data.url });
+                          toast('Image uploaded!', 'success');
+                        }
+                      } catch (err) {
+                        toast('Upload failed', 'error');
+                      }
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => document.getElementById('image-upload')?.click()}
+                    title="Upload from computer"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
               <div>
                 <label className="text-sm font-medium text-foreground mb-1.5 block">Servings</label>
@@ -222,76 +310,54 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
                 onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addGroup())} placeholder="New group name..." />
               <Button type="button" variant="outline" onClick={addGroup}>Add Group</Button>
             </div>
-            <div className="flex flex-wrap gap-3">
-              {groups.map(group => (
-                <div
-                  key={group}
-                  className="px-4 py-3 rounded-lg border-2 border-dashed border-muted-foreground/30 hover:border-primary/50 transition-colors bg-muted/20 flex items-center justify-between min-w-[150px]"
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const indexStr = e.dataTransfer.getData('application/x-ingredient-index');
-                    if (indexStr !== '') {
-                      updateIngredient(parseInt(indexStr, 10), 'group', group);
-                    }
-                  }}
-                >
-                  <span className="font-medium text-sm">{group}</span>
-                  <Button type="button" variant="ghost" size="icon" className="h-6 w-6 ml-2" onClick={() => removeGroup(group)}>
-                    <X className="h-3 w-3" />
-                  </Button>
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEndGroups}>
+              <SortableContext items={groups} strategy={horizontalListSortingStrategy}>
+                <div className="flex flex-wrap gap-3">
+                  {groups.map(group => (
+                    <SortableGroupItem key={group} group={group} onRemove={removeGroup} onDropIngredient={updateIngredient} />
+                  ))}
+                  {groups.length === 0 && (
+                    <p className="text-sm text-muted-foreground italic w-full py-2">No groups created. Add one above to drop ingredients into.</p>
+                  )}
                 </div>
-              ))}
-              {groups.length === 0 && (
-                <p className="text-sm text-muted-foreground italic w-full py-2">No groups created. Add one above to drop ingredients into.</p>
-              )}
-            </div>
+              </SortableContext>
+            </DndContext>
           </CardContent>
         </Card>
 
         <Card className="mt-4">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>Ingredients</CardTitle>
-            <Button type="button" variant="outline" size="sm" onClick={addIngredient}>
-              <Plus className="h-3 w-3 mr-1" />Add
-            </Button>
           </CardHeader>
           <CardContent className="space-y-3">
-            {ingredients.map((ing, i) => (
-              <div 
-                key={i} 
-                className={`flex gap-2 items-center p-2 border rounded-lg bg-background hover:border-primary/30 transition-colors ${!ing.isAutoAdded ? 'opacity-60 bg-muted/20' : ''}`}
-                draggable={focusedIndex !== i}
-                onDragStart={(e) => e.dataTransfer.setData('application/x-ingredient-index', i.toString())}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  setContextMenu({ x: e.pageX, y: e.pageY, index: i });
-                }}
-              >
-                <GripVertical className="h-4 w-4 text-muted-foreground cursor-grab active:cursor-grabbing" />
-                <div className="flex-1 flex flex-col sm:flex-row gap-2 items-start sm:items-center">
-                   <Input value={ing.rawText} onChange={(e) => updateIngredient(i, 'rawText', e.target.value)}
-                    onFocus={() => setFocusedIndex(i)}
-                    onBlur={() => setFocusedIndex(null)}
-                    placeholder="e.g. 2½ cups flour" className={`border-none shadow-none focus-visible:ring-0 px-0 ${!ing.isAutoAdded ? 'text-muted-foreground' : ''}`} />
-                  {!ing.isAutoAdded && (
-                    <Badge variant="outline" className="shrink-0 text-[10px] py-0 h-5 border-dashed">
-                      No Shopping List
-                    </Badge>
-                  )}
-                  {ing.group && (
-                    <Badge variant="secondary" className="shrink-0 flex items-center gap-1">
-                      {ing.group}
-                      <X className="h-3 w-3 cursor-pointer hover:text-destructive" onClick={() => updateIngredient(i, 'group', '')} />
-                    </Badge>
-                  )}
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEndIngredients}>
+              <SortableContext items={ingredients.map((_, i) => `ing-${i}`)} strategy={verticalListSortingStrategy}>
+                <div className="space-y-3">
+                  {ingredients.map((ing, i) => (
+                    <SortableIngredientItem 
+                      key={`ing-${i}`} 
+                      id={`ing-${i}`}
+                      index={i}
+                      ing={ing}
+                      focusedIndex={focusedIndex}
+                      setFocusedIndex={setFocusedIndex}
+                      updateIngredient={updateIngredient}
+                      removeIngredient={removeIngredient}
+                      ingredientsCount={ingredients.length}
+                      setContextMenu={setContextMenu}
+                      groups={groups}
+                      ingredients={ingredients}
+                      setIngredients={setIngredients}
+                    />
+                  ))}
                 </div>
-                {ingredients.length > 1 && (
-                  <Button type="button" variant="ghost" size="icon" className="shrink-0"
-                    onClick={() => removeIngredient(i)}><X className="h-4 w-4" /></Button>
-                )}
-              </div>
-            ))}
+              </SortableContext>
+            </DndContext>
+            <div className="pt-2">
+              <Button type="button" variant="outline" size="sm" className="w-full py-6 border-dashed" onClick={addIngredient}>
+                <Plus className="h-4 w-4 mr-2" /> Add Ingredient
+              </Button>
+            </div>
           </CardContent>
         </Card>
 
@@ -394,6 +460,109 @@ export default function EditRecipePage({ params }: { params: { id: string } }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function SortableIngredientItem({ 
+  id, index, ing, focusedIndex, setFocusedIndex, updateIngredient, removeIngredient, ingredientsCount, setContextMenu, groups, ingredients, setIngredients 
+}: { 
+  id: string, index: number, ing: any, focusedIndex: number | null, setFocusedIndex: (i: number | null) => void,
+  updateIngredient: (i: number, f: any, v: any) => void, removeIngredient: (i: number) => void, 
+  ingredientsCount: number, setContextMenu: (c: any) => void, groups: string[], ingredients: any[], setIngredients: (i: any) => void
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 10 : 0,
+  };
+
+  return (
+    <div 
+      ref={setNodeRef} 
+      style={style}
+      className={`flex gap-2 items-center p-2 border rounded-lg bg-background hover:border-primary/30 transition-colors ${!ing.isAutoAdded ? 'opacity-60 bg-muted/20' : ''} ${isDragging ? 'shadow-lg border-primary/50 opacity-100 scale-[1.02]' : ''}`}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setContextMenu({ x: e.pageX, y: e.pageY, index });
+      }}
+    >
+      <div {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing">
+        <GripVertical className="h-4 w-4 text-muted-foreground" />
+      </div>
+      <div className="flex-1 flex flex-col sm:flex-row gap-2 items-start sm:items-center">
+        <Input value={ing.rawText} onChange={(e) => updateIngredient(index, 'rawText', e.target.value)}
+          onFocus={() => setFocusedIndex(index)}
+          onBlur={() => setFocusedIndex(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              const next = [...ingredients];
+              next.splice(index + 1, 0, { rawText: '', group: ing.group, isAutoAdded: true });
+              setIngredients(next);
+              // Focus the new input in the next tick
+              setTimeout(() => {
+                const inputs = document.querySelectorAll('input[placeholder="e.g. 2½ cups flour"]');
+                (inputs[index + 1] as HTMLInputElement)?.focus();
+              }, 0);
+            } else if (e.key === 'Backspace' && !ing.rawText && ingredients.length > 1) {
+              e.preventDefault();
+              removeIngredient(index);
+              // Focus previous input
+              setTimeout(() => {
+                const inputs = document.querySelectorAll('input[placeholder="e.g. 2½ cups flour"]');
+                (inputs[Math.max(0, index - 1)] as HTMLInputElement)?.focus();
+              }, 0);
+            }
+          }}
+          placeholder="e.g. 2½ cups flour" className={`border-none shadow-none focus-visible:ring-0 px-0 ${!ing.isAutoAdded ? 'text-muted-foreground' : ''}`} />
+        {ing.group && (
+          <Badge variant="secondary" className="shrink-0 flex items-center gap-1">
+            {ing.group}
+            <X className="h-3 w-3 cursor-pointer hover:text-destructive" onClick={() => updateIngredient(index, 'group', '')} />
+          </Badge>
+        )}
+      </div>
+      {ingredientsCount > 1 && (
+        <Button type="button" variant="ghost" size="icon" className="shrink-0"
+          onClick={() => removeIngredient(index)}><X className="h-4 w-4" /></Button>
+      )}
+    </div>
+  );
+}
+
+function SortableGroupItem({ group, onRemove, onDropIngredient }: { group: string, onRemove: (g: string) => void, onDropIngredient: (i: number, f: any, v: any) => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: group });
+  
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 10 : 0,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`px-4 py-3 rounded-lg border-2 border-dashed border-muted-foreground/30 hover:border-primary/50 transition-colors bg-muted/20 flex items-center justify-between min-w-[150px] ${isDragging ? 'shadow-md border-primary/50' : ''}`}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        const indexStr = e.dataTransfer.getData('application/x-ingredient-index');
+        if (indexStr !== '') {
+          onDropIngredient(parseInt(indexStr, 10), 'group', group);
+        }
+      }}
+    >
+      <div {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing mr-2">
+        <GripVertical className="h-3 w-3 text-muted-foreground" />
+      </div>
+      <span className="font-medium text-sm flex-1">{group}</span>
+      <Button type="button" variant="ghost" size="icon" className="h-6 w-6 ml-2" onClick={() => onRemove(group)}>
+        <X className="h-3 w-3" />
+      </Button>
     </div>
   );
 }

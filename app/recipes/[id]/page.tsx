@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog';
-import { ArrowLeft, ExternalLink, Users, UtensilsCrossed, Pencil, Trash2, Copy, Loader2, ShoppingCart } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Users, UtensilsCrossed, Pencil, Trash2, Copy, Loader2, ShoppingCart, X, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { quantityToFraction } from '@/lib/ingredient-parser';
 import { MarkdownViewer } from '@/components/ui/markdown-viewer';
@@ -22,6 +22,7 @@ interface Recipe {
   servingsRaw: string | null;
   servingsCount: number | null;
   notes: string | null;
+  groups: string[];
   createdAt: string;
   tags: { id: string; name: string }[];
   ingredients: {
@@ -39,11 +40,14 @@ export default function RecipeDetailPage({ params }: { params: { id: string } })
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDuplicating, setIsDuplicating] = useState(false);
+  const [multiplier, setMultiplier] = useState(1);
 
   useEffect(() => {
     fetch(`/MealPlanPlus/api/recipes/${params.id}`)
       .then((r) => { if (!r.ok) throw new Error('Not found'); return r.json(); })
-      .then(setRecipe)
+      .then((data) => {
+        setRecipe(data);
+      })
       .catch(() => router.push('/recipes'))
       .finally(() => setIsLoading(false));
   }, [params.id, router]);
@@ -100,9 +104,19 @@ export default function RecipeDetailPage({ params }: { params: { id: string } })
           <h1 className="text-3xl font-bold text-foreground tracking-tight">{recipe.title}</h1>
           <div className="flex items-center gap-3 mt-2">
             {recipe.servingsCount && (
-              <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                <Users className="h-4 w-4" />{recipe.servingsCount} servings
-              </span>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted/50 px-3 py-1.5 rounded-full border border-border/50">
+                <Users className="h-4 w-4" />
+                <span>{Math.round(recipe.servingsCount * multiplier)} servings</span>
+                <div className="flex items-center gap-1 ml-2 border-l pl-2">
+                  <button onClick={() => setMultiplier(prev => parseFloat(Math.max(0.25, prev - 0.25).toFixed(2)))} className="hover:text-primary transition-colors p-0.5">
+                    <X className="h-3 w-3 rotate-45" />
+                  </button>
+                  <span className="text-[10px] font-bold min-w-[2ch] text-center">{multiplier}x</span>
+                  <button onClick={() => setMultiplier(prev => parseFloat((prev + 0.25).toFixed(2)))} className="hover:text-primary transition-colors p-0.5">
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
             )}
             {recipe.sourceUrl && (
               <a href={recipe.sourceUrl} target="_blank" rel="noopener noreferrer"
@@ -163,48 +177,50 @@ export default function RecipeDetailPage({ params }: { params: { id: string } })
         </CardHeader>
         <CardContent>
           <div className="space-y-6">
-            {Object.entries(
-              recipe.ingredients.reduce((acc, ing) => {
+            {(() => {
+              const ingredientGroups = recipe.ingredients.reduce((acc, ing) => {
                 const g = ing.group || '';
                 if (!acc[g]) acc[g] = [];
                 acc[g].push(ing);
                 return acc;
-              }, {} as Record<string, typeof recipe.ingredients>)
-            ).map(([groupName, groupIngredients]) => (
-              <div key={groupName}>
-                {groupName && (
-                  <h3 className="font-medium text-foreground border-b border-border/40 pb-1 mb-2">{groupName}</h3>
-                )}
-                <div className="space-y-0">
-                  {groupIngredients.map((ing, i) => (
-                    <div key={ing.id}
-                      className={`flex items-start gap-3 py-2.5 ${i !== groupIngredients.length - 1 ? 'border-b border-border/30' : ''}`}>
-                      <div className="h-2 w-2 rounded-full bg-primary/40 mt-2 shrink-0" />
-                      <div className="flex-1">
-                        <span className="text-foreground">
-                          {ing.quantityTotal !== null && (
-                            <span className="font-semibold">{quantityToFraction(ing.quantityTotal)} </span>
-                          )}
-                          {ing.unit && <span>{ing.unit} </span>}
-                          {ing.name}
-                          {ing.notes && <span className="text-muted-foreground"> ({ing.notes})</span>}
-                        </span>
-                        {ing.quantityPortion !== null && recipe.servingsCount && (
-                          <span className="text-xs text-muted-foreground ml-2">
-                            (per serving: {quantityToFraction(ing.quantityPortion)} {ing.unit || ''})
-                          </span>
-                        )}
-                        {!ing.isAutoAdded && (
-                          <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground ml-3 bg-muted px-1.5 py-0.5 rounded border border-border/50">
-                            <ShoppingCart className="h-2.5 w-2.5" /> Excluded from shopping list
-                          </span>
-                        )}
-                      </div>
+              }, {} as Record<string, typeof recipe.ingredients>);
+
+              const displayOrder = ['', ...recipe.groups.filter(g => g !== '')];
+              Object.keys(ingredientGroups).forEach(g => {
+                if (!displayOrder.includes(g)) displayOrder.push(g);
+              });
+
+              return displayOrder.map(groupName => {
+                const groupIngredients = ingredientGroups[groupName];
+                if (!groupIngredients || groupIngredients.length === 0) return null;
+
+                return (
+                  <div key={groupName || 'ungrouped'}>
+                    {groupName && (
+                      <h3 className="font-medium text-foreground border-b border-border/40 pb-1 mb-2 uppercase tracking-wider text-xs opacity-70">{groupName}</h3>
+                    )}
+                    <div className="space-y-0">
+                      {groupIngredients.map((ing, i) => (
+                        <div key={ing.id}
+                          className={`flex items-start gap-3 py-2.5 ${i !== groupIngredients.length - 1 ? 'border-b border-border/30' : ''}`}>
+                          <div className="h-2 w-2 rounded-full bg-primary/40 mt-2 shrink-0" />
+                          <div className="flex-1">
+                            <span className="text-foreground">
+                              {ing.quantityTotal !== null && (
+                                <span className="font-semibold">{quantityToFraction(ing.quantityTotal * multiplier)} </span>
+                              )}
+                              {ing.unit && <span>{ing.unit} </span>}
+                              {ing.name}
+                              {ing.notes && <span className="text-muted-foreground italic"> — {ing.notes}</span>}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </div>
-            ))}
+                  </div>
+                );
+              });
+            })()}
             {recipe.ingredients.length === 0 && (
               <p className="text-muted-foreground text-sm text-center py-4">
                 No ingredients yet.{' '}

@@ -15,6 +15,19 @@ export async function GET(
     if (!recipe) {
       return NextResponse.json({ error: 'Recipe not found' }, { status: 404 });
     }
+
+    // Auto-heal missing groups for older recipes
+    if (recipe.groups.length === 0) {
+      const discoveredGroups = Array.from(new Set(recipe.ingredients.map(i => i.group).filter(Boolean))) as string[];
+      if (discoveredGroups.length > 0) {
+        await prisma.recipe.update({
+          where: { id: params.id },
+          data: { groups: discoveredGroups }
+        });
+        recipe.groups = discoveredGroups;
+      }
+    }
+
     return NextResponse.json(recipe);
   } catch (error) {
     return NextResponse.json({ error: 'Failed to fetch recipe' }, { status: 500 });
@@ -33,6 +46,7 @@ export async function PUT(
       servingsRaw, servingsCount, notes,
       ingredients: rawIngredients,
       tags: tagNames,
+      groups,
     } = body;
 
     if (!title) {
@@ -101,6 +115,7 @@ export async function PUT(
         servingsRaw: servingsRaw || null,
         servingsCount: parsedServings,
         notes: notes || null,
+        groups: groups || [],
         ...(ingredientData ? { ingredients: ingredientData } : {}),
         ...(tagData ? { tags: tagData } : {}),
       },
